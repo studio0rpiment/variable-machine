@@ -426,7 +426,7 @@ the four cards, mixed
 ### From the cards, about
 `projects.dream.draw.cards.about`
 
-Kandinsky's numbers for the four cards, mixed; each variation is led by a different quality (40%), the other three share the rest. Nothing more to download.
+Kandinsky's numbers for the four cards, mixed; each variation is led by a different quality, the other three share the rest. Nothing more to download.
 
 ### With the interpretation
 `projects.dream.draw.prior`
@@ -436,7 +436,82 @@ the cards and the interpretation
 ### With the interpretation, about
 `projects.dream.draw.prior.about`
 
-The same mix, with the interpretation's picture sentence turned into Kandinsky's numbers by its prior (40%), so the reading shapes the picture. Needs Kandinsky's prior, 6.9 GB.
+The same mix, with the interpretation's picture sentence turned into Kandinsky's numbers by its prior, so the reading shapes the picture. Needs Kandinsky's prior, 6.9 GB.
+
+### Decision: the leading card's share
+`projects.dream.decision.lead`
+
+how much the leading card counts
+
+### A share
+`projects.dream.lead.n`
+
+{percent}%
+
+### Leading card: even
+`projects.dream.lead.even`
+
+the four cards alike; the variations differ only by where the drawing starts
+
+### Leading card: some
+`projects.dream.lead.some`
+
+the leading card counts twice as much as each of the other three, as before
+
+### Leading card: most
+`projects.dream.lead.most`
+
+mostly the leading card; the other three show through
+
+### Decision: the picture sentence's share
+`projects.dream.decision.sentence`
+
+how much the picture sentence counts
+
+### A share of the sentence
+`projects.dream.sentence.n`
+
+{percent}%
+
+### Sentence: less
+`projects.dream.sentence.less`
+
+mostly the cards; the reading tints them
+
+### Sentence: some
+`projects.dream.sentence.some`
+
+a little less than the four cards together, as before
+
+### Sentence: most
+`projects.dream.sentence.most`
+
+mostly the sentence; the cards show through
+
+### Decision: the cards' pixel average
+`projects.dream.decision.average`
+
+how much of the cards' pixel average is mixed in
+
+### Pixel average: none
+`projects.dream.average.none`
+
+the drawing as Kandinsky draws it
+
+### Pixel average: some
+`projects.dream.average.some`
+
+the four cards' pixels, averaged, show faintly through the drawing
+
+### Pixel average: half
+`projects.dream.average.half`
+
+half the drawing, half the cards' average
+
+### Pixel average: most
+`projects.dream.average.most`
+
+mostly the cards' average; the drawing shows faintly through it
 
 ### Decision: how many variations
 `projects.dream.decision.variations`
@@ -757,6 +832,51 @@ uploaded: {files}
 `projects.dream.view.pick`
 
 choose a card in each row: combination {key}
+
+### Step view: a picture's seed
+`projects.dream.view.seed`
+
+seed {seed}
+
+### Step view: a picture mixed with the cards' average
+`projects.dream.view.mixed`
+
+cards' average {percent}%
+
+### Step view: the combination's average
+`projects.dream.view.average`
+
+the pixel average of its {n} drawings, before any card mix
+
+### Step view: mix again
+`projects.dream.view.remix`
+
+mix the cards' average in again at {percent}%, without drawing again
+
+### Step view: mixing
+`projects.dream.view.mixing`
+
+mixing…
+
+### Step view: the installation's average
+`projects.dream.view.allAverage`
+
+the pixel average of every drawing in the dream: {n} drawings, from {combinations} combinations, before any card mix. dream average makes it again
+
+### Step view: draw one again
+`projects.dream.view.redraw`
+
+draw again
+
+### Step view: draw one again, its flag
+`projects.dream.view.redraw.title`
+
+Throw this picture out and draw it again with a new seed, with the decisions above. The others stay.
+
+### Step view: drawing one again
+`projects.dream.view.redrawing`
+
+drawing…
 
 ### Step view: the picture sentence
 `projects.dream.view.sentence`

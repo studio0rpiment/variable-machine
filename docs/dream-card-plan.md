@@ -112,6 +112,13 @@ Nothing is trained. The interpretation is **retrieval and reading**:
 
 All 256 at two variations is 512 pictures: about 3 hours. The command can stop and start again: what is drawn is kept.
 
+**When she doesn't like a picture.** Each variation is drawn from a seed, the noise the decoder starts from. A first draw gives variation n the seed n − 1, so pictures drawn before this was added can be made again. Drawing again gives each picture a new seed: `--again` for a whole combination, or `dream draw dream --combination 1-2-3-4 --variation 2` for one picture (the walkthrough's **draw again**, under each picture at step 6), which keeps the others. Two shares are decisions in the walkthrough and flags of `dream draw` and `dream respond`: `--lead` (the leading card's share, 0.25 to 1; 0.4 by default; 0.25 is the four cards alike) and, with `--with prior`, `--sentence` (the picture sentence's share, 0 to 1; 0.4 by default). Each picture's seed, shares and sentence are kept in the combination's `variations.json`, and `--variation n --seed s` makes that picture again exactly.
+
+**The pixel averages.** The plain mean of pictures' pixels, made the way the latent image makes a set's (latent.py's `pixel_average`: each picture cut to 512 × 512, then every pixel averaged). Two kinds:
+
+- *The cards' average, mixed in.* `--average a` (0 to 1; 0 by default) on `dream draw` and `dream respond` mixes the combination's four cards' pixel average into each drawing: picture = (1 − a) · drawing + a · average. When a is more than 0, the drawing before the mix is kept as `v<n>-drawn.png`, so `dream mix dream (--combination 1-2-3-4 | --all) --average a` changes the share without drawing again (the walkthrough's **mix … again**, at step 6, when the pictures differ from the decision). The share is kept with each picture in `variations.json`.
+- *The drawings' averages.* Each combination's `average.png` is the pixel average of its variations, made after each draw and shown beside them (step 6, and the combination's page). The dream's `average.png` is the pixel average of every drawing in it, across all combinations; `dream average dream` makes it, and every combination's again (step 8 shows it). Both are made from the drawings before any card mix, and `average.json` beside each says how many went in.
+
 **Other diffusion models, not built:** a LoRA trained on her cards (`latent train` does it for the latent image card) would draw the variations in her own look; it is the next step once her pictures are final. Larger models (FLUX.1 schnell, Apache 2.0, about 24 GB) don't fit a 16 GB Mac.
 
 ## 7. When: ahead, and live

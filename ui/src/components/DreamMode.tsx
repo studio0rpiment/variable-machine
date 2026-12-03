@@ -4,7 +4,7 @@ import { MAX_PX, mapWidth, stripZoom } from '../lib/mapWidth'
 import { Choice, Decision, useGlide } from './VoiceMode'
 import { useHelperState } from '../hooks/useHelper'
 import { useRoutePage } from '../lib/routePage'
-import { chooseDream, chooseSet, EMBEDDERS, LIBRARY, QUALITIES, qualityLabel, READER_BASES, toggleText, useDreamChoices, WRITERS, type LibraryText } from '../lib/dreamChoices'
+import { AVERAGES, chooseDream, chooseSet, EMBEDDERS, LEADS, LIBRARY, QUALITIES, qualityLabel, READER_BASES, SENTENCES, toggleText, useDreamChoices, WRITERS, type LibraryText } from '../lib/dreamChoices'
 import { say } from '../text/say'
 import type { Project, Step } from './ProjectsPanel'
 import PackedOptions from './PackedOptions'
@@ -500,6 +500,29 @@ export function DreamDecisions({ project }: { project: Project }) {
             )}
           </Decision>
         )}
+        <Decision box="draw" q={say('projects.dream.decision.lead')}>
+          {LEADS.map((n, i) => (
+            <Choice key={n} on={c.lead === n} onPick={() => chooseDream('lead', n)} name={say('projects.dream.lead.n', { percent: Math.round(n * 100) })}>
+              {[say('projects.dream.lead.even'), say('projects.dream.lead.some'), say('projects.dream.lead.most')][i]}
+            </Choice>
+          ))}
+        </Decision>
+        {c.drawWith === 'prior' && (
+          <Decision box="draw" q={say('projects.dream.decision.sentence')}>
+            {SENTENCES.map((n, i) => (
+              <Choice key={n} on={c.sentence === n} onPick={() => chooseDream('sentence', n)} name={say('projects.dream.sentence.n', { percent: Math.round(n * 100) })}>
+                {[say('projects.dream.sentence.less'), say('projects.dream.sentence.some'), say('projects.dream.sentence.most')][i]}
+              </Choice>
+            ))}
+          </Decision>
+        )}
+        <Decision box="draw" q={say('projects.dream.decision.average')}>
+          {AVERAGES.map((n, i) => (
+            <Choice key={n} on={c.average === n} onPick={() => chooseDream('average', n)} name={say('projects.dream.lead.n', { percent: Math.round(n * 100) })}>
+              {[say('projects.dream.average.none'), say('projects.dream.average.some'), say('projects.dream.average.half'), say('projects.dream.average.most')][i]}
+            </Choice>
+          ))}
+        </Decision>
         <Decision box="draw" q={say('projects.dream.decision.variations')}>
           {[1, 2, 4].map((n) => (
             <Choice key={n} on={c.variations === n} onPick={() => chooseDream('variations', n)} name={say('projects.dream.variations.n', { n })}>

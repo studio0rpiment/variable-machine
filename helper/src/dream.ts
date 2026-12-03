@@ -27,9 +27,12 @@ import type { DraftRow } from './shared/manifest.ts'
  *   dream guide <name> raw/<text> uploads/<file> … [--embed nomic-embed-text]   the guide texts
  *   dream interpret <name> (--combination 1-2-3-4 | --all) [--model qwen3:4b|none] [--again]
  *   dream rows <name> <set> [--by qwen3:4b] [--keep]            the readings as training rows: drafts to read, or kept at once
- *   dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--style <latent>] [--again]
+ *   dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--lead 0.4] [--sentence 0.4] [--average 0] [--style <latent>] [--again]
+ *   dream draw <name> --combination 1-2-3-4 --variation 3 [--seed n] [--with …] [--lead …] [--sentence …] [--style …]   one variation drawn again
+ *   dream mix <name> (--combination 1-2-3-4 | --all) --average 0.25 [--variation n]   the cards' pixel average mixed in again, nothing drawn again
+ *   dream average <name>                                    the pixel average of each combination's drawings and of all of them
  *   dream choose <name> --who 1 --what 3 --when 2 --where 4 [--dream "…"]
- *   dream respond <name> [--model …] [--with …] [--variations 2] [--read-words]
+ *   dream respond <name> [--model …] [--with …] [--lead 0.4] [--sentence 0.4] [--average 0] [--variations 2] [--read-words]
  *
  * The room page (#room/<name>) runs choose and respond for the visitor.
  */
@@ -276,14 +279,24 @@ async function interpret(args: string[], line: string): Promise<boolean> {
   })
 }
 
-/** `dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior]`. */
+/** `dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--lead 0.4] [--sentence 0.4]`, or one variation with --variation n. */
 async function draw(args: string[], line: string): Promise<boolean> {
   const { pos, opts } = flags(args, ['all', 'again'])
   const [name] = pos
-  const usage = 'usage: dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--style latents/<name>] [--again]   (cards: the four cards mixed; prior: the cards and the interpretation\'s picture sentence, through Kandinsky\'s prior; style: drawn with the LoRA latent train made from someone\'s drawings; again: drawn again where there are pictures already)'
+  const usage = 'usage: dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--lead 0.4] [--sentence 0.4] [--average 0] [--style latents/<name>] [--again], or dream draw <name> --combination 1-2-3-4 --variation n [--seed s] …   (cards: the four cards mixed; prior: the cards and the interpretation\'s picture sentence, through Kandinsky\'s prior; lead: the leading quality\'s share, 0.25 to 1; sentence: the picture sentence\'s share with prior, 0 to 1; average: the share of the four cards\' pixel average mixed into each drawing, 0 to 1; style: drawn with the LoRA latent train made from someone\'s drawings; again: drawn again where there are pictures already, with new seeds; variation: that one picture drawn again, with a new seed or the --seed given)'
   const variations = opts.variations === undefined ? 2 : Number(opts.variations)
   const way = opts.with ?? 'cards'
-  if (!name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).some((o) => !['all', 'again', 'combination', 'variations', 'with', 'style'].includes(o)) || !Number.isInteger(variations) || variations < 1 || variations > 8 || !['cards', 'prior'].includes(way)) return print(usage), false
+  const lead = opts.lead === undefined ? 0.4 : Number(opts.lead)
+  const sentence = opts.sentence === undefined ? 0.4 : Number(opts.sentence)
+  const variation = opts.variation === undefined ? null : Number(opts.variation)
+  const seed = opts.seed === undefined ? null : Number(opts.seed)
+  const average = opts.average === undefined ? 0 : Number(opts.average)
+  if (!Number.isFinite(average) || average < 0 || average > 1) return print('dream draw: --average is 0 to 1 (the four cards\' pixel average mixed into each drawing; 0: the drawing alone)'), false
+  if (!name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).some((o) => !['all', 'again', 'combination', 'variations', 'with', 'style', 'lead', 'sentence', 'variation', 'seed', 'average'].includes(o)) || !Number.isInteger(variations) || variations < 1 || variations > 8 || !['cards', 'prior'].includes(way)) return print(usage), false
+  if (!Number.isFinite(lead) || lead < 0.25 || lead > 1) return print('dream draw: --lead is 0.25 to 1 (0.25: the four cards alike; 1: the leading card alone)'), false
+  if (!Number.isFinite(sentence) || sentence < 0 || sentence > 1) return print('dream draw: --sentence is 0 to 1 (the picture sentence\'s share with --with prior)'), false
+  if (variation !== null && (!Number.isInteger(variation) || variation < 1 || variation > 8 || !opts.combination || opts.all)) return print('dream draw: --variation n (1 to 8) is for one combination: --combination 1-2-3-4 --variation n'), false
+  if (seed !== null && (variation === null || !Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32)) return print('dream draw: --seed s (a whole number) is for one variation: --combination 1-2-3-4 --variation n --seed s'), false
   const c = combo(opts, usage)
   if (!c) return false
   const style = await styleOf(opts.style, 'dream draw')
@@ -294,8 +307,13 @@ async function draw(args: string[], line: string): Promise<boolean> {
     const n = (await readJson<Deck>(ws('dreams', name, 'deck.json')))?.combinations ?? 256
     print(`  ${n * variations} pictures at about 20 s each: up to ${Math.round((n * variations * 20) / 60)} minutes. Those drawn already are kept; stop it any time and run it again to go on`)
   }
-  const argv = [...UV_DREAM, 'python', SCRIPT, 'draw', `workspace/dreams/${name}`, ...c.argv, '--variations', String(variations), '--with', way, ...(style ? ['--style', `workspace/${style}`] : []), ...(opts.again ? ['--again'] : [])]
-  return run('dream-draw', name, argv, line, [], { name, combination: c.label, variations, with: way, ...(style && { style }) })
+  const argv = [
+    ...UV_DREAM, 'python', SCRIPT, 'draw', `workspace/dreams/${name}`, ...c.argv,
+    ...(variation !== null ? ['--variation', String(variation), ...(seed !== null ? ['--seed', String(seed)] : [])] : ['--variations', String(variations)]),
+    '--with', way, '--lead', String(lead), ...(way === 'prior' ? ['--sentence', String(sentence)] : []), ...(average ? ['--average', String(average)] : []),
+    ...(style ? ['--style', `workspace/${style}`] : []), ...(opts.again ? ['--again'] : []),
+  ]
+  return run('dream-draw', name, argv, line, [], { name, combination: c.label, variations, with: way, lead, ...(way === 'prior' && { sentence }), average, ...(variation !== null && { variation }), ...(seed !== null && { seed }), ...(style && { style }) })
 }
 
 /** A style: latents/<name> with the LoRA latent train made. Null for none; false (said why) when it isn't there. */
@@ -412,8 +430,11 @@ async function respond(args: string[], line: string): Promise<boolean> {
   const model = opts.model ?? DREAM_MODEL
   const variations = opts.variations === undefined ? 2 : Number(opts.variations)
   const way = opts.with ?? 'cards'
-  if (!name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).some((o) => !['model', 'with', 'variations', 'read-words', 'style', 'chinese'].includes(o)) || !/^[\w.:/-]+$/.test(model) || !['cards', 'prior'].includes(way) || !Number.isInteger(variations) || variations < 1 || variations > 8) {
-    print(`usage: dream respond <name> [--model ${DREAM_MODEL}|none] [--with cards|prior] [--variations 2] [--read-words] [--style latents/<name>] [--chinese]   (what was made ahead of time is shown at once; the rest is made now. --read-words: the visitor's words are read into a new interpretation)`)
+  const lead = opts.lead === undefined ? 0.4 : Number(opts.lead)
+  const sentence = opts.sentence === undefined ? 0.4 : Number(opts.sentence)
+  const average = opts.average === undefined ? 0 : Number(opts.average)
+  if (!(average >= 0 && average <= 1) || !name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).some((o) => !['model', 'with', 'variations', 'read-words', 'style', 'chinese', 'lead', 'sentence', 'average'].includes(o)) || !/^[\w.:/-]+$/.test(model) || !['cards', 'prior'].includes(way) || !Number.isInteger(variations) || variations < 1 || variations > 8 || !(lead >= 0.25 && lead <= 1) || !(sentence >= 0 && sentence <= 1)) {
+    print(`usage: dream respond <name> [--model ${DREAM_MODEL}|none] [--with cards|prior] [--lead 0.4] [--sentence 0.4] [--average 0] [--variations 2] [--read-words] [--style latents/<name>] [--chinese]   (what was made ahead of time is shown at once; the rest is made now. --read-words: the visitor's words are read into a new interpretation)`)
     return false
   }
   const style = await styleOf(opts.style, 'dream respond')
@@ -422,12 +443,37 @@ async function respond(args: string[], line: string): Promise<boolean> {
   if (!(await need('kandinsky', ...(way === 'prior' ? ['kandinsky-prior'] : [])))) return false
   if (model !== 'none' && !(await hasModel(model))) print(`  ${model} isn't in Ollama, so a combination not interpreted ahead gets the passages alone: ollama pull ${model}`)
   const out = `workspace/dreams/${name}`
-  const argv = [...UV_DREAM, 'python', SCRIPT, 'respond', out, '--model', model, '--with', way, '--variations', String(variations), ...(opts['read-words'] ? ['--read-words'] : []), ...(style ? ['--style', `workspace/${style}`] : []), ...(opts.chinese ? ['--chinese'] : [])]
-  return run('dream-respond', name, argv, line, [`${out}/latest.json`], { name, model, with: way }, async () => {
+  const argv = [...UV_DREAM, 'python', SCRIPT, 'respond', out, '--model', model, '--with', way, '--lead', String(lead), ...(way === 'prior' ? ['--sentence', String(sentence)] : []), ...(average ? ['--average', String(average)] : []), '--variations', String(variations), ...(opts['read-words'] ? ['--read-words'] : []), ...(style ? ['--style', `workspace/${style}`] : []), ...(opts.chinese ? ['--chinese'] : [])]
+  return run('dream-respond', name, argv, line, [`${out}/latest.json`], { name, model, with: way, lead, ...(way === 'prior' && { sentence }), average }, async () => {
     const latest = await readJson<{ response: string }>(ws('dreams', name, 'latest.json'))
     const r = latest && (await readJson<{ page: string }>(ws(latest.response)))
     if (r) print(`  open it: http://localhost:${port()}/api/workspace/file?path=${encodeURIComponent(r.page)}`)
   })
+}
+
+/** `dream mix <name> (--combination 1-2-3-4 | --all) --average a [--variation n]`: the cards' pixel average mixed in again, from the drawings as drawn. */
+async function mixCmd(args: string[], line: string): Promise<boolean> {
+  const { pos, opts } = flags(args, ['all'])
+  const [name] = pos
+  const usage = 'usage: dream mix <name> (--combination 1-2-3-4 | --all) --average 0.25 [--variation n]   (the four cards\' pixel average mixed into pictures already drawn, at this share, 0 to 1; 0: the drawing alone. Nothing is drawn again)'
+  const average = Number(opts.average)
+  const variation = opts.variation === undefined ? null : Number(opts.variation)
+  if (!name || !NAME.test(name) || pos.length !== 1 || opts.average === undefined || Object.keys(opts).some((o) => !['all', 'combination', 'average', 'variation'].includes(o)) || !(average >= 0 && average <= 1) || (variation !== null && (!Number.isInteger(variation) || variation < 1 || variation > 8 || !opts.combination))) return print(usage), false
+  const c = combo(opts, usage)
+  if (!c) return false
+  if (!(await exists(ws('dreams', name, 'deck.json')))) return print(`dream mix: no deck in workspace/dreams/${name}`), false
+  const argv = [...UV_DREAM, 'python', SCRIPT, 'mix', `workspace/dreams/${name}`, ...c.argv, '--average', String(average), ...(variation !== null ? ['--variation', String(variation)] : [])]
+  return run('dream-mix', name, argv, line, [], { name, combination: c.label, average, ...(variation !== null && { variation }) })
+}
+
+/** `dream average <name>`: each combination's average.png (its drawings) and the dream's own (every drawing in it). */
+async function averageCmd(args: string[], line: string): Promise<boolean> {
+  const { pos, opts } = flags(args)
+  const [name] = pos
+  if (!name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).length) return print('usage: dream average <name>   (the pixel average of each combination\'s drawings, and of every drawing in the dream: workspace/dreams/<name>/average.png. Run it again to make them again)'), false
+  if (!(await exists(ws('dreams', name, 'deck.json')))) return print(`dream average: no deck in workspace/dreams/${name}`), false
+  const argv = [...UV_DREAM, 'python', SCRIPT, 'average', `workspace/dreams/${name}`]
+  return run('dream-average', name, argv, line, [`workspace/dreams/${name}/average.png`], { name })
 }
 
 export async function dreamCommand(args: string[], line: string): Promise<boolean> {
@@ -439,8 +485,10 @@ export async function dreamCommand(args: string[], line: string): Promise<boolea
   if (sub === 'interpret') return interpret(rest, line)
   if (sub === 'rows') return rows(rest, line)
   if (sub === 'draw') return draw(rest, line)
+  if (sub === 'mix') return mixCmd(rest, line)
+  if (sub === 'average') return averageCmd(rest, line)
   if (sub === 'choose') return choose(rest)
   if (sub === 'respond') return respond(rest, line)
-  print('usage: dream cards <prefix> | dream drawings <set> | dream deck <name> --who images/<set> … | dream guide <name> raw/<text> … | dream interpret <name> (--combination 1-2-3-4 | --all) [--again] | dream rows <name> <set> [--keep] | dream draw <name> (--combination … | --all) [--with cards|prior] | dream choose <name> --who n --what n --when n --where n | dream respond <name>')
+  print('usage: dream cards <prefix> | dream drawings <set> | dream deck <name> --who images/<set> … | dream guide <name> raw/<text> … | dream interpret <name> (--combination 1-2-3-4 | --all) [--again] | dream rows <name> <set> [--keep] | dream draw <name> (--combination … | --all) [--with cards|prior] | dream mix <name> (--combination … | --all) --average a | dream average <name> | dream choose <name> --who n --what n --when n --where n | dream respond <name>')
   return false
 }

@@ -5,8 +5,11 @@
     python python/variable_machine/dream.py deck <dream folder> --who <folder> --what <folder> --when <folder> --where <folder>
     python python/variable_machine/dream.py guide <dream folder> <text> [<text> …] [--embed nomic-embed-text]
     python python/variable_machine/dream.py interpret <dream folder> (--combination 1-2-3-4 | --all) [--model qwen3:4b] [--again] [--chinese]
-    python python/variable_machine/dream.py draw <dream folder> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--style <latent folder>] [--again]
-    python python/variable_machine/dream.py respond <dream folder> [--model qwen3:4b] [--with cards|prior] [--variations 2] [--read-words] [--style <latent folder>] [--chinese]
+    python python/variable_machine/dream.py draw <dream folder> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--lead 0.4] [--sentence 0.4] [--average 0] [--style <latent folder>] [--again]
+    python python/variable_machine/dream.py draw <dream folder> --combination 1-2-3-4 --variation 3 [--seed n] [--with …] [--lead …] [--sentence …] [--average …] [--style …]
+    python python/variable_machine/dream.py mix <dream folder> (--combination 1-2-3-4 | --all) --average 0.25 [--variation 3]
+    python python/variable_machine/dream.py average <dream folder>
+    python python/variable_machine/dream.py respond <dream folder> [--model qwen3:4b] [--with cards|prior] [--lead 0.4] [--sentence 0.4] [--average 0] [--variations 2] [--read-words] [--style <latent folder>] [--chinese]
 
 All paths are relative to the repo root. Nothing here downloads anything.
 
@@ -29,11 +32,13 @@ The models, each a choice:
 - **Kandinsky 2.2** (Sber AI, Apache 2.0), loaded by latent.py: its picture
   encoder puts each card into 1280 numbers, and its decoder draws a picture
   from any 1280 numbers. With **--with cards**, a variation is the four cards'
-  numbers mixed, each variation led by a different quality.
+  numbers mixed, each variation led by a different quality (--lead: the
+  leading quality's share, 0.4 by default; 0.25 is the four alike).
 - **Kandinsky 2.2's prior** (model get kandinsky-prior, Apache 2.0): a text
   encoder and a diffusion prior that turn a sentence into the same 1280
   numbers. With **--with prior**, the interpretation's own picture sentence is
-  mixed in with the four cards, so the reading shapes the picture. The prior
+  mixed in with the four cards, so the reading shapes the picture (--sentence:
+  the sentence's share, 0.4 by default; the cards share the rest). The prior
   also draws the demo cards (cards) from written prompts.
 - **SigLIP** (Google, Apache 2.0), loaded by mood.py: finds the words of a
   glossary nearest each card, which look up the Zhougong jiemeng's lines.
@@ -47,6 +52,19 @@ The models, each a choice:
   combination again with it.
 - **A style**: with --style workspace/latents/<name>, the decoder draws with
   the LoRA latent train made from someone's own drawings, in their look.
+- **A seed** starts the decoder's drawing. A first draw gives variation n the
+  seed n - 1; drawing a picture again (--again, or --variation n alone) gives
+  it a new one. Each picture's seed, shares and sentence are kept in its
+  combination's variations.json, so --variation n --seed s makes it again.
+- **The cards' pixel average** (latent.py's pixel_average: each card cut to
+  512 × 512 and every pixel averaged) can be mixed into each drawing: with
+  --average a, the picture is (1 − a) · drawing + a · average. 0 is the
+  drawing alone. When a is more than 0, the drawing before the mix is kept
+  as v<n>-drawn.png, so mix changes a without drawing again.
+- **The drawings' pixel averages**: each combination's average.png, of its
+  variations (made after each draw), and the dream's average.png, of every
+  drawing in it (made by average, which makes every combination's again
+  too). Both are of the drawings before any card mix.
 
 What it is not: the guide texts are what the student chose, and the language
 model is a reader of them, not a diviner. The pages say so.
@@ -624,20 +642,123 @@ def read(out: Path) -> tuple[dict, dict]:
 # ---------------------------------------------------------------- draw
 
 
-def weights_for(v: int) -> dict[str, float]:
-    """Variation v is led by quality v (who, what, when, where, then round again): it takes LEAD; the rest share."""
+def weights_for(v: int, lead_share: float = LEAD) -> dict[str, float]:
+    """Variation v is led by quality v (who, what, when, where, then round again): it takes lead_share; the rest share."""
     lead = QUALITIES[v % 4]
-    return {q: LEAD if q == lead else (1 - LEAD) / 3 for q in QUALITIES}
+    return {q: lead_share if q == lead else (1 - lead_share) / 3 for q in QUALITIES}
 
 
-def draw(out: Path, key: str | None, every: bool, variations: int, way: str, style: Path | None = None, again: bool = False) -> None:
-    """With a style (a latent folder trained by latent train), the decoder draws with its LoRA: the look of the drawings it learned."""
+def seed_for(cdir: Path, v: int, given: int | None = None) -> int:
+    """A first draw keeps seed v, as before, so pictures drawn then can be made again; a picture drawn again gets a new seed."""
+    if given is not None:
+        return given
+    return random.SystemRandom().randrange(1, 2**31) if (cdir / f"v{v + 1}.png").exists() else v
+
+
+DRAWN = re.compile(r"^v(\d+)\.png$")  # a variation as shown; v<n>-drawn.png is its drawing before the card mix
+
+
+def card_average(d: dict, c: dict[str, int]):
+    """The pixel average of a combination's four cards, as latent.py makes a set's: each cut to 512 × 512, then averaged."""
+    from latent import pixel_average
+
+    return pixel_average([ws(d["qualities"][q]["cards"][c[q] - 1]["file"]) for q in QUALITIES])
+
+
+def mixed(drawing, avg, a: float):
+    """(1 − a) · drawing + a · average."""
+    from PIL import Image
+
+    return drawing.convert("RGB") if a <= 0 else Image.blend(drawing.convert("RGB"), avg, a)
+
+
+def drawings_of(cdir: Path) -> list[Path]:
+    """A combination's drawings as drawn: v<n>-drawn.png where it was kept (the card mix was on), else v<n>.png."""
+    vs = sorted((p for p in cdir.glob("v*.png") if DRAWN.match(p.name)), key=lambda p: int(DRAWN.match(p.name)[1]))
+    return [cdir / f"v{DRAWN.match(p.name)[1]}-drawn.png" if (cdir / f"v{DRAWN.match(p.name)[1]}-drawn.png").exists() else p for p in vs]
+
+
+def combination_average(cdir: Path) -> int:
+    """average.png: the pixel average of a combination's drawings. The number of drawings in it."""
+    from latent import pixel_average
+
+    fs = drawings_of(cdir)
+    if fs:
+        pixel_average(fs).save(cdir / "average.png")
+        (cdir / "average.json").write_text(json.dumps({"drawings": len(fs), "from": "the drawings, before any card mix"}) + "\n")
+    return len(fs)
+
+
+def average(out: Path) -> None:
+    """Every combination's average.png again, and the dream's own: the pixel average of every drawing in it."""
+    from latent import pixel_average
+
+    d, _ = read(out)
+    cdirs = [out / "combinations" / key_of(c) for c in all_combinations(d)]
+    fs, n = [], 0
+    for cdir in cdirs:
+        if combination_average(cdir):
+            n += 1
+            fs += drawings_of(cdir)
+            if (cdir / "interpretation.json").exists():
+                write_page(out, cdir)
+    if not fs:
+        return say("  nothing drawn yet: dream draw first")
+    pixel_average(fs).save(out / "average.png")
+    (out / "average.json").write_text(json.dumps({"drawings": len(fs), "combinations": n, "from": "the drawings, before any card mix"}) + "\n")
+    say(f"  ◂ average.png: the pixel average of {len(fs)} drawings, from {n} combinations; and each combination's average.png")
+
+
+def mix(out: Path, key: str | None, every: bool, a: float, only: int | None = None) -> None:
+    """The cards' pixel average mixed into drawings already made, at a new share, from the drawings as drawn: nothing is drawn again."""
+    d, _ = read(out)
+    n = 0
+    for c in chosen(d, key, every):
+        cdir = out / "combinations" / key_of(c)
+        meta_p = cdir / "variations.json"
+        if not meta_p.exists():
+            continue
+        meta = json.loads(meta_p.read_text())
+        avg = card_average(d, c) if a > 0 else None
+        for x in meta["variations"]:
+            if only is not None and x["file"] != f"v{only}.png":
+                continue
+            shown, drawn = cdir / x["file"], cdir / x["file"].replace(".png", "-drawn.png")
+            if not drawn.exists():
+                if x.get("average"):
+                    say(f"  {key_of(c)}/{x['file']}: its drawing before the mix wasn't kept; dream draw it again")
+                    continue
+                if not shown.exists() or a <= 0:
+                    continue
+                from PIL import Image
+
+                Image.open(shown).save(drawn)
+            from PIL import Image
+
+            mixed(Image.open(drawn), avg, a).save(shown)
+            x["average"], x["drawn"] = a, drawn.name
+            n += 1
+        meta_p.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        if (cdir / "interpretation.json").exists():
+            write_page(out, cdir)
+    say(f"  ◂ {n} pictures mixed with their cards' pixel average at {a:g}" if n else "  nothing to mix: no drawings there yet")
+
+
+def draw(out: Path, key: str | None, every: bool, variations: int, way: str, style: Path | None = None, again: bool = False,
+         lead: float = LEAD, sentence_share: float = SENTENCE, only: int | None = None, seed: int | None = None, avg_share: float = 0.0) -> None:
+    """With a style (a latent folder trained by latent train), the decoder draws with its LoRA: the look of the drawings it learned.
+    With only (a variation's number, from 1), that one variation of one combination is drawn again and the others are kept."""
     import torch
 
     d, _ = read(out)
+    if only is not None and (every or not key):
+        sys.exit("dream draw: --variation is for one combination: --combination 1-2-3-4 --variation n")
+    if seed is not None and only is None:
+        sys.exit("dream draw: --seed is for one variation: --combination 1-2-3-4 --variation n --seed s")
     combos = [c for c in chosen(d, key, every) if not (every and not again and (out / "combinations" / key_of(c) / f"v{variations}.png").exists())]
     if not combos:
         return say("  every combination has its variations already")
+    which = [only - 1] if only is not None else list(range(variations))
     z = np.load(out / "embeddings.npz")
     K, grey, length = z["kandinsky"], z["grey"], float(z["length"])
     L = latent_mod()
@@ -654,9 +775,9 @@ def draw(out: Path, key: str | None, every: bool, variations: int, way: str, sty
                 # (diffusers' interpolate takes a tensor as a picture's pixels, not as these numbers)
                 o = pipe(sentence, guidance_scale=4.0, num_inference_steps=25, generator=torch.Generator("cpu").manual_seed(0))
                 text_e, neg = o.image_embeds.float().cpu()[0].numpy(), o.negative_image_embeds.float().cpu()
-                for v in range(variations):
-                    w = weights_for(v)
-                    e = sum(w[q] * (1 - SENTENCE) * K[idx(c, q)] for q in QUALITIES) + SENTENCE * text_e
+                for v in which:
+                    w = weights_for(v, lead)
+                    e = sum(w[q] * (1 - sentence_share) * K[idx(c, q)] for q in QUALITIES) + sentence_share * text_e
                     jobs.append((c, v, torch.tensor(e, dtype=torch.float32)[None], neg, sentence, w))
         del pipe
         if L.DEV == "mps":
@@ -664,8 +785,8 @@ def draw(out: Path, key: str | None, every: bool, variations: int, way: str, sty
         say(f"  {len(jobs)} variations mixed with their picture sentences by the prior in {time.time() - t:.0f}s")
     else:
         for c in combos:
-            for v in range(variations):
-                w = weights_for(v)
+            for v in which:
+                w = weights_for(v, lead)
                 jobs.append((c, v, sum(w[q] * unit(K[idx(c, q)]) for q in QUALITIES), None, "", w))
     lora = style / "lora.safetensors" if style else None
     if lora and not lora.exists():
@@ -678,20 +799,26 @@ def draw(out: Path, key: str | None, every: bool, variations: int, way: str, sty
         cdir = out / "combinations" / key_of(c)
         cdir.mkdir(parents=True, exist_ok=True)
         t = time.time()
+        s = seed_for(cdir, v, seed)
         with torch.no_grad():
             if neg is None:
-                im = L.draw(dec, e, length, grey, seed=v)
+                im = L.draw(dec, e, length, grey, seed=s)
             else:
                 dt = dec.unet.dtype
-                im = dec(image_embeds=e.to(L.DEV, dt), negative_image_embeds=neg.to(L.DEV, dt), height=512, width=512, num_inference_steps=L.STEPS, guidance_scale=4.0, generator=torch.Generator("cpu").manual_seed(v)).images[0]
-        im.save(cdir / f"v{v + 1}.png")
+                im = dec(image_embeds=e.to(L.DEV, dt), negative_image_embeds=neg.to(L.DEV, dt), height=512, width=512, num_inference_steps=L.STEPS, guidance_scale=4.0, generator=torch.Generator("cpu").manual_seed(s)).images[0]
+        drawn = cdir / f"v{v + 1}-drawn.png"
+        if avg_share > 0 or drawn.exists():  # the drawing before the mix, kept so mix can change the share
+            im.save(drawn)
+        mixed(im, card_average(d, c) if avg_share > 0 else None, avg_share).save(cdir / f"v{v + 1}.png")
         meta_p = cdir / "variations.json"
         meta = json.loads(meta_p.read_text()) if meta_p.exists() else {"variations": []}
-        meta["variations"] = [x for x in meta["variations"] if x["file"] != f"v{v + 1}.png"] + [{"file": f"v{v + 1}.png", "with": way, "leads": QUALITIES[v % 4], "weights": {q: round(x, 3) for q, x in w.items()}, **({"style": rel(style)} if style else {}), **({"sentence": sentence, "sentenceWeight": SENTENCE} if way == "prior" else {})}]
+        meta["variations"] = [x for x in meta["variations"] if x["file"] != f"v{v + 1}.png"] + [{"file": f"v{v + 1}.png", "seed": s, "with": way, "leads": QUALITIES[v % 4], "lead": lead, "weights": {q: round(x, 3) for q, x in w.items()}, **({"style": rel(style)} if style else {}), **({"sentence": sentence, "sentenceWeight": sentence_share} if way == "prior" else {}), "average": avg_share, **({"drawn": drawn.name} if drawn.exists() else {})}]
         meta["variations"].sort(key=lambda x: x["file"])
         meta_p.write_text(json.dumps(meta, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         left = (time.time() - t0) / k * (len(jobs) - k)
-        say(f"  ◂ {key_of(c)}/v{v + 1}.png, led by {QUALITIES[v % 4]} ({time.time() - t:.0f}s{f'; about {left / 60:.0f} min left' if len(jobs) > 1 else ''})")
+        say(f"  ◂ {key_of(c)}/v{v + 1}.png, led by {QUALITIES[v % 4]}, seed {s} ({time.time() - t:.0f}s{f'; about {left / 60:.0f} min left' if len(jobs) > 1 else ''})")
+        if k == len(jobs) or jobs[k][0] != c:  # the combination's last picture: its drawings' average
+            combination_average(cdir)
         if (cdir / "interpretation.json").exists():
             write_page(out, cdir)
 
@@ -699,7 +826,8 @@ def draw(out: Path, key: str | None, every: bool, variations: int, way: str, sty
 # ---------------------------------------------------------------- respond
 
 
-def respond(out: Path, model: str, way: str, variations: int, read_words: bool, style: Path | None = None, zh: bool = False) -> None:
+def respond(out: Path, model: str, way: str, variations: int, read_words: bool, style: Path | None = None, zh: bool = False,
+            lead: float = LEAD, sentence_share: float = SENTENCE, avg_share: float = 0.0) -> None:
     choice = json.loads((out / "choice.json").read_text(encoding="utf-8"))
     d, g = read(out)
     c = {q: int(choice[q]) for q in QUALITIES}
@@ -719,13 +847,13 @@ def respond(out: Path, model: str, way: str, variations: int, read_words: bool, 
             ip.write_text(json.dumps(r, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     if not (cdir / "v1.png").exists():
         say(f"  {key}: drawing now")
-        draw(out, key, False, variations, way, style)
+        draw(out, key, False, variations, way, style, lead=lead, sentence_share=sentence_share, avg_share=avg_share)
     else:
         say(f"  {key}: drawn ahead of time")
     n = len(list((out / "responses").glob("*"))) + 1 if (out / "responses").exists() else 1
     rdir = out / "responses" / f"{n:03d}"
     rdir.mkdir(parents=True, exist_ok=True)
-    pics = sorted(p.name for p in cdir.glob("v*.png"))
+    pics = sorted((p.name for p in cdir.glob("v*.png") if DRAWN.match(p.name)), key=lambda f: int(DRAWN.match(f)[1]))
     result = {**r, "dream": words, "at": choice.get("at"), "variations": [f"dreams/{out.name}/combinations/{key}/{p}" for p in pics], "page": f"dreams/{out.name}/combinations/{key}/page.html"}
     (rdir / "response.json").write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (out / "latest.json").write_text(json.dumps({"response": rel(rdir / "response.json"), "at": choice.get("at")}) + "\n")
@@ -748,7 +876,10 @@ def write_page(out: Path, cdir: Path) -> None:
     img = lambda p, size=512: f'<img src="{thumb(open_image(p), size)}" alt="">' if p.exists() else ""  # noqa: E731
     zh = bool(r.get("reading_zh"))  # Chinese on the page only when the reading was made with --chinese
     cards_ = "".join(f'<figure>{img(ws(r["cards"][q]["file"]))}<figcaption><b>{q}{" " + ZH[q] if zh else ""} · {r["cards"][q]["n"]}</b> {e(r["cards"][q].get("title") or "")} <span class=c>{e(", ".join(w["en"] + (" " + w["zh"] if zh else "") for w in r["cards"][q]["words"]))}</span></figcaption></figure>' for q in QUALITIES)
-    vars_ = "".join(f'<figure>{img(cdir / v["file"], 512)}<figcaption>{e(v["file"])} · led by {e(v["leads"])} · {e(v["with"])}{" · with the sentence (" + str(int(v["sentenceWeight"] * 100)) + "%)" if v.get("sentence") else ""}{" · in the style of " + e(v["style"]) if v.get("style") else ""}</figcaption></figure>' for v in meta["variations"])
+    vars_ = "".join(f'<figure>{img(cdir / v["file"], 512)}<figcaption>{e(v["file"])} · led by {e(v["leads"])}{" (" + str(int(v["lead"] * 100)) + "%)" if v.get("lead") is not None else ""} · {e(v["with"])}{" · with the sentence (" + str(int(v["sentenceWeight"] * 100)) + "%)" if v.get("sentence") else ""}{" · in the style of " + e(v["style"]) if v.get("style") else ""}{" · seed " + str(v["seed"]) if v.get("seed") is not None else ""}{" · the cards' pixel average " + str(round(v["average"] * 100)) + "%" if v.get("average") else ""}</figcaption></figure>' for v in meta["variations"])
+    avg_n = json.loads((cdir / "average.json").read_text()).get("drawings", 0) if (cdir / "average.json").exists() else 0
+    if avg_n and (cdir / "average.png").exists():
+        vars_ += f'<figure>{img(cdir / "average.png", 512)}<figcaption>average · the pixel average of its {avg_n} drawings, before any card mix</figcaption></figure>'
     used = set(r.get("used") or [])
     ps = "".join(f'<li class="{"u" if (i + 1) in used else ""}"><b>[{i + 1}] {e(ws(p["from"]).name)}</b> <span class=c>{e(p["about"])}</span><br>{e(p["text"][:600])}</li>' for i, p in enumerate(r["passages"]))
     who = f"Written by {e(r['model'])}, a language model, from the passages below and nothing else; the passages it used are marked." if r.get("model") else "No reading: no language model was chosen, or it didn't answer. The passages stand alone."
@@ -780,13 +911,17 @@ def main(argv: list[str]) -> None:
     def opt(name: str, default: str | None = None) -> str | None:
         return argv[argv.index(name) + 1] if name in argv and argv.index(name) + 1 < len(argv) else default
 
-    flags_with_values = {"--who", "--what", "--when", "--where", "--embed", "--combination", "--model", "--variations", "--with", "--style"}
+    flags_with_values = {"--who", "--what", "--when", "--where", "--embed", "--combination", "--model", "--variations", "--with", "--style", "--lead", "--sentence", "--variation", "--seed", "--average"}
     pos = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] not in flags_with_values)]
     cmd = pos[0] if pos else ""
     way = opt("--with", "cards")
     if way not in ("cards", "prior"):
         sys.exit("dream: --with is cards or prior")
     style = Path(opt("--style")) if opt("--style") else None
+    lead, share = float(opt("--lead", str(LEAD))), float(opt("--sentence", str(SENTENCE)))
+    avg_share = float(opt("--average", "0"))
+    if not 0.25 <= lead <= 1 or not 0 <= share <= 1 or not 0 <= avg_share <= 1:
+        sys.exit("dream: --lead is 0.25 to 1; --sentence and --average are 0 to 1")
     if cmd == "cards" and len(pos) == 2:
         cards(pos[1])
     elif cmd == "drawings" and len(pos) == 2:
@@ -798,9 +933,18 @@ def main(argv: list[str]) -> None:
     elif cmd == "interpret" and len(pos) == 2:
         interpret(Path(pos[1]), opt("--combination"), "--all" in argv, opt("--model", "qwen3:4b"), "--again" in argv, "--chinese" in argv)
     elif cmd == "draw" and len(pos) == 2:
-        draw(Path(pos[1]), opt("--combination"), "--all" in argv, int(opt("--variations", "2")), way, style, "--again" in argv)
+        only = int(opt("--variation")) if opt("--variation") else None
+        if only is not None and not 1 <= only <= 8:
+            sys.exit("dream draw: --variation is 1 to 8")
+        seed = int(opt("--seed")) if opt("--seed") else None
+        draw(Path(pos[1]), opt("--combination"), "--all" in argv, int(opt("--variations", "2")), way, style, "--again" in argv, lead, share, only, seed, avg_share)
     elif cmd == "respond" and len(pos) == 2:
-        respond(Path(pos[1]), opt("--model", "qwen3:4b"), way, int(opt("--variations", "2")), "--read-words" in argv, style, "--chinese" in argv)
+        respond(Path(pos[1]), opt("--model", "qwen3:4b"), way, int(opt("--variations", "2")), "--read-words" in argv, style, "--chinese" in argv, lead, share, avg_share)
+    elif cmd == "mix" and len(pos) == 2 and opt("--average") is not None:
+        only = int(opt("--variation")) if opt("--variation") else None
+        mix(Path(pos[1]), opt("--combination"), "--all" in argv, avg_share, only)
+    elif cmd == "average" and len(pos) == 2:
+        average(Path(pos[1]))
     else:
         sys.exit(__doc__.split("\n\n")[1])
 

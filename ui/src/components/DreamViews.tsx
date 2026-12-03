@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useHelperEvent } from '../hooks/useHelper'
 import { listDir, readFile } from '../lib/workspace'
-import { chooseDream, chooseSet, dreamChoices, QUALITIES, qualityLabel, toggleText, useDreamChoices, type Quality } from '../lib/dreamChoices'
+import { runCommand } from '../lib/helper'
+import { joinWords } from '@shared/quote'
+import { chooseDream, chooseSet, drawFlags, dreamChoices, QUALITIES, qualityLabel, toggleText, useDreamChoices, type Quality } from '../lib/dreamChoices'
 import { say } from '../text/say'
 import type { Step } from './ProjectsPanel'
 
@@ -66,7 +68,7 @@ export default function DreamView({ step, trained = false }: { step: Step; train
     case 'dream-texts':
       return <TextsView />
     case 'dream-combination':
-      return <CombinationView />
+      return <CombinationView trained={trained} />
     case 'dream-room':
       return <RoomView trained={trained} />
     case 'dream-drawings':
@@ -223,13 +225,27 @@ function TextsView() {
 }
 
 /** One combination: pick a card of each quality; its interpretation and variations, made with the commands under it. */
-function CombinationView() {
+function CombinationView({ trained }: { trained: boolean }) {
   const c = useDreamChoices()
   const deck = useWorkspaceJson<Deck>(`dreams/${c.name}/deck.json`)
   const pick = c.combination
   const setPick = (p: Record<Quality, number>) => chooseDream('combination', p)
   const key = QUALITIES.map((q) => pick[q]).join('-')
   const r = useWorkspaceJson<Interpretation>(`dreams/${c.name}/combinations/${key}/interpretation.json`)
+  const meta = useWorkspaceJson<{ variations: { file: string; seed?: number; average?: number }[] }>(`dreams/${c.name}/combinations/${key}/variations.json`)
+  const avg = useWorkspaceJson<{ drawings: number }>(`dreams/${c.name}/combinations/${key}/average.json`)
+  const mixedAt = new Set(meta?.variations.map((x) => x.average ?? 0))
+  const remix = async () => {
+    setDrawing('mix')
+    await runCommand(joinWords(['dream', 'mix', c.name, '--combination', key, '--average', String(c.average)]))
+    setDrawing(null)
+  }
+  const [drawing, setDrawing] = useState<string | null>(null)
+  const redraw = async (v: string) => {
+    setDrawing(v)
+    await runCommand(joinWords(['dream', 'draw', c.name, '--combination', key, '--variation', v.replace(/^v|\.png$/g, ''), ...drawFlags(c, trained)]))
+    setDrawing(null)
+  }
   const [vars, setVars] = useState<string[]>([])
   const loadVars = useCallback(() => void listDir(`dreams/${c.name}/combinations/${key}`).then((es) => setVars(es.filter((e) => /^v\d+\.png$/.test(e.name)).map((e) => e.name).sort())), [c.name, key])
   useEffect(loadVars, [loadVars])
@@ -252,10 +268,35 @@ function CombinationView() {
       ))}
       {vars.length > 0 && (
         <div className="dream-row__cards dream-vars">
-          {vars.map((v) => (
-            <img key={v} src={`${src(`dreams/${c.name}/combinations/${key}/${v}`)}&t=${Date.now() >> 14}`} alt="" />
-          ))}
+          {vars.map((v) => {
+            const x = meta?.variations.find((m) => m.file === v)
+            const seed = x?.seed
+            return (
+              <figure key={v} className="dream-var">
+                <img src={`${src(`dreams/${c.name}/combinations/${key}/${v}`)}&t=${seed ?? 0}-${x?.average ?? 0}-${Date.now() >> 14}`} alt="" />
+                <figcaption className="label label--muted">
+                  {seed !== undefined && <span>{say('projects.dream.view.seed', { seed })}{x?.average ? ` · ${say('projects.dream.view.mixed', { percent: Math.round(x.average * 100) })}` : ''}</span>}
+                  <button type="button" className="text-link" disabled={!!drawing} onClick={() => void redraw(v)} title={say('projects.dream.view.redraw.title')}>
+                    {drawing === v ? say('projects.dream.view.redrawing') : say('projects.dream.view.redraw')}
+                  </button>
+                </figcaption>
+              </figure>
+            )
+          })}
+          {avg && avg.drawings > 0 && (
+            <figure className="dream-var">
+              <img src={`${src(`dreams/${c.name}/combinations/${key}/average.png`)}&t=${Date.now() >> 14}`} alt="" />
+              <figcaption className="label label--muted">
+                <span>{say('projects.dream.view.average', { n: avg.drawings })}</span>
+              </figcaption>
+            </figure>
+          )}
         </div>
+      )}
+      {meta && meta.variations.length > 0 && (mixedAt.size > 1 || !mixedAt.has(c.average)) && (
+        <button type="button" className="text-link dream-remix" disabled={!!drawing} onClick={() => void remix()}>
+          {drawing === 'mix' ? say('projects.dream.view.mixing') : say('projects.dream.view.remix', { percent: Math.round(c.average * 100) })}
+        </button>
       )}
       {r && (
         <div className="dream-reading">
@@ -287,6 +328,7 @@ function CombinationView() {
 function RoomView({ trained }: { trained: boolean }) {
   const c = useDreamChoices()
   const latest = useWorkspaceJson<{ response: string }>(`dreams/${c.name}/latest.json`)
+  const avg = useWorkspaceJson<{ drawings: number; combinations: number }>(`dreams/${c.name}/average.json`)
   return (
     <div className="dream-view">
       <p className="label label--muted">{say('projects.dream.view.roomAbout')}</p>
@@ -294,6 +336,14 @@ function RoomView({ trained }: { trained: boolean }) {
         {say('projects.dream.open')}
       </a>
       {latest && <p className="label label--muted">{say('projects.dream.view.last', { path: latest.response })}</p>}
+      {avg && (
+        <figure className="dream-var dream-average">
+          <img src={`${src(`dreams/${c.name}/average.png`)}&t=${avg.drawings}-${Date.now() >> 14}`} alt="" />
+          <figcaption className="label label--muted">
+            <span>{say('projects.dream.view.allAverage', { n: avg.drawings, combinations: avg.combinations })}</span>
+          </figcaption>
+        </figure>
+      )}
     </div>
   )
 }

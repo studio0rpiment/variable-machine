@@ -13,7 +13,7 @@ import { useVoiceChoices, type Approach, type VoiceChoices } from '../lib/voiceC
 import { FIELD_LIST, SOURCE_FLAG, useResearchChoices, type ResearchChoices } from '../lib/researchChoices'
 import { EXAMPLE_SET, MEDIA_TEXTS, useLatentChoices, walkSlug, walkTarget, type LatentChoices } from '../lib/latentChoices'
 import { listModels } from '../lib/ollama'
-import { QUALITIES, styleName, useDreamChoices, type DreamChoices, type LibraryText, type Quality } from '../lib/dreamChoices'
+import { drawFlags as drawFlagsOf, QUALITIES, styleName, useDreamChoices, type DreamChoices, type LibraryText, type Quality } from '../lib/dreamChoices'
 
 /** The tabs a step can open, by id, and what the top bar calls them. */
 export const TAB_NAME = { models: 'models', merge: 'merge', data: 'data', train: 'train', prefer: 'prefer', adapters: 'adapters', chat: 'chat', share: 'share', modelfile: 'modelfile', gesture: 'gesture', segmentation: 'image segmentation' } as const
@@ -540,7 +540,7 @@ function dreamRoute(h: Have, c: DreamChoices): DreamFacts {
   const texts = [...c.library.map((t) => `raw/${t}`), ...c.own]
   const missing = c.library.filter((t) => !h.raw.some((r) => r.folder === t))
   const flag = (k: string, v: string | number, fallback: string | number) => (v === fallback ? [] : [k, String(v)])
-  const drawFlags = [...flag('--variations', c.variations, 2), ...flag('--with', c.drawWith, 'cards')]
+  const drawFlags = [...flag('--variations', c.variations, 2), ...drawFlagsOf(c, false)]
   const total = folder?.combinations ?? 256
   const key = QUALITIES.map((q) => c.combination[q]).join('-')
   const steps: Step[] = [
@@ -606,7 +606,7 @@ function dreamRoute(h: Have, c: DreamChoices): DreamFacts {
       name: say('projects.dream.mode.room'),
       tab: 'segmentation',
       node: 'room',
-      commands: [joinWords(['dream', 'choose', name, '--who', '1', '--what', '2', '--when', '3', '--where', '4']), joinWords(['dream', 'respond', name, ...flag('--model', c.writer, 'qwen3:4b'), ...drawFlags, ...(c.readWords ? ['--read-words'] : []), ...(c.chinese ? ['--chinese'] : [])])],
+      commands: [joinWords(['dream', 'choose', name, '--who', '1', '--what', '2', '--when', '3', '--where', '4']), joinWords(['dream', 'respond', name, ...flag('--model', c.writer, 'qwen3:4b'), ...drawFlags, ...(c.readWords ? ['--read-words'] : []), ...(c.chinese ? ['--chinese'] : [])]), joinWords(['dream', 'average', name])],
       done: !!h.dreamState[name]?.response,
       link: folder ? { path: `#room/${name}`, label: say('projects.dream.open') } : undefined,
       view: 'dream-room',
@@ -647,7 +647,7 @@ function trainedRoute(h: Have, c: DreamChoices): DreamFacts {
   const latent = h.latents.find((l) => l.folder === styleName(c))
   const styleOn = c.style === 'drawings'
   const drawnBefore = (folder?.drawn ?? 0) > 0
-  const drawFlags = [...(c.variations === 2 ? [] : ['--variations', String(c.variations)]), ...(c.drawWith === 'cards' ? [] : ['--with', c.drawWith]), ...(styleOn ? ['--style', `latents/${styleName(c)}`] : [])]
+  const drawFlags = [...(c.variations === 2 ? [] : ['--variations', String(c.variations)]), ...drawFlagsOf(c, true)]
   // models, cards, deck, texts and guide are the ready-made card's own steps
   const steps: Step[] = [...ready.steps.slice(0, 5)]
   steps.push({
@@ -716,7 +716,7 @@ function trainedRoute(h: Have, c: DreamChoices): DreamFacts {
     name: say('projects.dream.mode.room'),
     tab: 'segmentation',
     node: 'room',
-    commands: [joinWords(['dream', 'choose', name, '--who', '1', '--what', '2', '--when', '3', '--where', '4']), joinWords(['dream', 'respond', name, '--model', exported ? c.reader : c.teacher, ...drawFlags, ...(c.readWords ? ['--read-words'] : []), ...(c.chinese ? ['--chinese'] : [])])],
+    commands: [joinWords(['dream', 'choose', name, '--who', '1', '--what', '2', '--when', '3', '--where', '4']), joinWords(['dream', 'respond', name, '--model', exported ? c.reader : c.teacher, ...drawFlags, ...(c.readWords ? ['--read-words'] : []), ...(c.chinese ? ['--chinese'] : [])]), joinWords(['dream', 'average', name])],
     done: !!h.dreamState[name]?.response && (by[c.reader] ?? 0) > 0,
     link: folder ? { path: `#room/${name}/trained`, label: say('projects.dream.open') } : undefined,
     view: 'dream-room',

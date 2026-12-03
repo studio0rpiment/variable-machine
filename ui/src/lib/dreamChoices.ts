@@ -33,6 +33,12 @@ export const READER_BASES = ['Qwen/Qwen2.5-0.5B-Instruct', 'HuggingFaceTB/SmolLM
 export type Rows = 'read' | 'keep'
 /** The style of the variations: Kandinsky as it is, or with a LoRA trained on someone's own drawings. */
 export type Style = 'none' | 'drawings'
+/** The leading quality's share of a variation (--lead): 0.25 is the four cards alike. */
+export const LEADS = [0.25, 0.4, 0.7] as const
+/** The picture sentence's share with the prior (--sentence); the cards share the rest. */
+export const SENTENCES = [0.2, 0.4, 0.7] as const
+/** The share of the four cards' pixel average mixed into each drawing (--average); 0 is the drawing alone. */
+export const AVERAGES = [0, 0.25, 0.5, 0.75] as const
 
 export interface DreamChoices {
   /** the dream folder followed (workspace/dreams/<name>) */
@@ -49,6 +55,9 @@ export interface DreamChoices {
   embed: string
   writer: string
   drawWith: DrawWith
+  lead: number
+  sentence: number
+  average: number
   variations: number
   ahead: Ahead
   /** in the room, the visitor's own words are read into a new interpretation (a minute's wait), or only kept */
@@ -82,6 +91,9 @@ const DEFAULTS: DreamChoices = {
   embed: 'nomic-embed-text',
   writer: 'qwen3:4b',
   drawWith: 'cards',
+  lead: 0.4,
+  sentence: 0.4,
+  average: 0,
   variations: 2,
   ahead: 'all',
   readWords: false,
@@ -129,6 +141,17 @@ export function toggleText(k: 'library' | 'own', v: string) {
 
 export function chooseSet(q: Quality, set: string) {
   chooseDream('sets', { ...choices.sets, [q]: set })
+}
+
+/** How dream draw draws, as its flags (all but --variations): what the variations are drawn with, the shares, and the style. Defaults are left out. */
+export function drawFlags(c: DreamChoices, trained: boolean): string[] {
+  return [
+    ...(c.drawWith === 'cards' ? [] : ['--with', c.drawWith]),
+    ...(c.lead === 0.4 ? [] : ['--lead', String(c.lead)]),
+    ...(c.drawWith === 'prior' && c.sentence !== 0.4 ? ['--sentence', String(c.sentence)] : []),
+    ...(c.average ? ['--average', String(c.average)] : []),
+    ...(trained && c.style === 'drawings' ? ['--style', `latents/${styleName(c)}`] : []),
+  ]
 }
 
 /** A quality's label: its Chinese name too only when the reading is in Chinese. */

@@ -88,7 +88,10 @@ const HELP = `commands
   dream guide <name> raw/<text> [uploads/<file>.txt …]   the texts its combinations are interpreted with
   dream interpret <name> (--combination 1-2-3-4 | --all) [--model qwen3:4b|none] [--again] [--chinese]   a combination's interpretation, from the guide texts
   dream rows <name> <set> [--by qwen3:4b] [--keep]   the readings as training rows for a dream reader of your own
-  dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--style latents/<name>] [--again]   its variations, drawn by Kandinsky
+  dream draw <name> (--combination 1-2-3-4 | --all) [--variations 2] [--with cards|prior] [--lead 0.4] [--sentence 0.4] [--average 0] [--style latents/<name>] [--again]   its variations, drawn by Kandinsky
+  dream draw <name> --combination 1-2-3-4 --variation n [--seed s] …   one variation drawn again; the others are kept
+  dream mix <name> (--combination 1-2-3-4 | --all) --average 0.25   the cards' pixel average mixed into the drawings again, at a new share
+  dream average <name>                            the pixel average of each combination's drawings, and of every drawing in the dream
   dream choose <name> --who n --what n --when n --where n [--dream "…"]   a visitor's combination
   dream respond <name> [--read-words] [--chinese]           its interpretation and variations, made ahead or now; the room page is #room/<name>
   model get siglip                                a picture encoder for image moods: workspace/tools/siglip/
