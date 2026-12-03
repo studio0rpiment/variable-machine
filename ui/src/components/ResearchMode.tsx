@@ -43,7 +43,7 @@ interface Box {
   caption?: string
 }
 
-const VIEW = { x: 30, y: 30, w: 1170, h: 440 }
+const VIEW = { x: 30, y: 30, w: 1170, h: 525 }
 /** the folded strip: two rows, the pipeline and the point of view */
 const F = { h: 30, row1: 38, row2: 82, height: 90 }
 /** The strip's window on a laptop, in the map's units, and how close in it goes on a narrow screen (as Make Your Own's: lib/mapWidth). */
@@ -91,6 +91,8 @@ const SOURCE_NAME: Record<Source, () => string> = {
   patents: () => say('projects.research.source.patents'),
   archives: () => say('projects.research.source.archives'),
   newspapers: () => say('projects.research.source.newspapers'),
+  mediaArt: () => say('projects.research.source.mediaArt'),
+  artbase: () => say('projects.research.source.artbase'),
   europeana: () => say('projects.research.source.europeana'),
   feeds: () => say('projects.research.source.feeds'),
 }
@@ -101,6 +103,8 @@ const SOURCE_ABOUT: Record<Source, () => string> = {
   patents: () => say('projects.research.source.patents.about'),
   archives: () => say('projects.research.source.archives.about'),
   newspapers: () => say('projects.research.source.newspapers.about'),
+  mediaArt: () => say('projects.research.source.mediaArt.about'),
+  artbase: () => say('projects.research.source.artbase.about'),
   europeana: () => say('projects.research.source.europeana.about'),
   feeds: () => say('projects.research.source.feeds.about'),
 }

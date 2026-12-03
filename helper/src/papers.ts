@@ -16,6 +16,7 @@ import {
   bibtex,
   checkLink,
   checkedClaims,
+  checkElsewhere,
   cosine,
   dedupe,
   embedQuery,
@@ -54,12 +55,12 @@ import {
 
 /**
  * The research bot (`papers …`): papers, articles, Substack posts, archive
- * texts, newspaper pages and US patents on a topic, in
+ * texts, newspaper pages, media art guidelines, net art and US patents on a topic, in
  * workspace/research/<name>/. Search code finds every item; the model writes
  * the searches, screens and summarises, and never supplies a citation. The
  * student's keep/skip decisions become a dataset for training a point of view.
  *
- *   papers search <name> --topic "…" --seed <doi|arXiv id|url> … [--feed <url>] [--archive] [--newspapers] [--patents us] [--fields a,b]   → library.jsonl, searches.jsonl
+ *   papers search <name> --topic "…" --seed <doi|arXiv id|url> … [--feed <url>] [--archive] [--newspapers] [--media-art] [--artbase] [--patents us] [--fields a,b]   → library.jsonl, searches.jsonl
  *   papers screen <name> [--embed <model>] [--as second]   similarity to the seeds, then the model: keep or skip, and why
  *   papers decide <name> <key> keep|skip [--reason "…"]   the student's own decision, over the model's
  *   papers add <name> uploads/<file>.pdf    your own copy, read in full
@@ -206,7 +207,7 @@ const recordLine = async (name: string, line: string) => {
 
 /* ---------- search ---------- */
 
-const MORE: More[] = ['archive', 'newspapers', 'patents']
+const MORE: More[] = ['archive', 'newspapers', 'media-art', 'artbase', 'patents']
 
 async function searchCommand(name: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
   const old = await readJson<ResearchManifest>(dir(name, 'manifest.json'))
@@ -228,10 +229,10 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
   if (!topic.trim() || (!old && seeds.length < 2) || seeds.length > 5 || badField || (patentsAsked !== undefined && patentsAsked !== 'us') || (f.opts.patent ?? []).some((p) => !patentNumber(p))) {
     if (badField) print(`papers search: ${badField} isn't a field; the fields are ${FIELDS.join(', ')}`)
     if (patentsAsked !== undefined && patentsAsked !== 'us') print('papers search: --patents us is the one there is; EPO (British, German and other patents) needs a key and is not built yet')
-    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
+    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--media-art] [--artbase] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
     print('  a seed is a paper or article you already know is relevant: a DOI (10.1145/…), an arXiv id (2504.07879), or its web address')
     print('  a feed is a Substack or a blog by its feed address: name.substack.com/feed')
-    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --patents us: US patents by number, read from what those find, and any --patent US661619")
+    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --patents us: US patents by number, read from what those find, and any --patent US661619")
     return false
   }
   if (patentsAsked !== undefined) more.includes('patents') || more.push('patents')
@@ -333,7 +334,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
       name,
       kind: 'research',
       created: old?.created ?? now(),
-      license: 'metadata: OpenAlex CC0, Crossref, arXiv, Semantic Scholar terms; Internet Archive and Library of Congress items as each states; patent texts are public; abstracts and passages belong to their authors and publishers',
+      license: 'metadata: OpenAlex CC0, Crossref, arXiv, Semantic Scholar terms; Internet Archive and Library of Congress items as each states; Matters in Media Art CC BY 4.0; Rhizome ArtBase records, each artwork copyrighted to its artists unless it states a licence; patent texts are public; abstracts and passages belong to their authors and publishers',
       inputs: [...seeds, ...feeds],
       command: [...(old?.command ?? []), line],
       topic,
@@ -689,7 +690,14 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
           screen[x.key].link = { url: x.url, status: await checkLink(x.url), at: now() }
         }),
       )
-    const broken = todo.filter((x) => !(screen[x.key].link!.status >= 200 && screen[x.key].link!.status < 400))
+    // a page that refused a script is asked for again in its source's own registry: Crossref for a DOI, the ArtBase's query service, the Library of Congress's JSON
+    const refused = todo.filter((x) => !(screen[x.key].link!.status >= 200 && screen[x.key].link!.status < 400))
+    if (refused.length) print(`  ${refused.length} refused a script; asking each one's source for it…`)
+    for (const x of refused) {
+      const via = await checkElsewhere(x)
+      if (via) screen[x.key].link!.via = via
+    }
+    const broken = refused.filter((x) => !screen[x.key].link!.via)
     const pool = m.pooled
     const decidedBy = (d: Decision) => {
       if (pool && d.students) {
@@ -704,6 +712,8 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
       '',
       `${kept.length} kept of ${library.length} seen, from ${m.runs.length} run${m.runs.length === 1 ? '' : 's'} (the last on ${m.runs.at(-1)?.at.slice(0, 10)}). Every item was found by search code (${[...new Set(library.flatMap((x) => x.sources))].join(', ')}); a model wrote the searches, screened, and wrote any summaries. No model named an item.`,
       '',
+      `**The connections are yours.** Each item stands on its own here: a model's summary is of that one item, from its own text, and every quote in it is checked against that text. Nothing in this list joins items together or says what they share; reading across them is your work.`,
+      '',
       `**To check any item outside Variable Machine:** each has a link (checked on ${day}), the source and the search that found it (its address and date), words from its own text with where they are, and who decided to keep it. Every search is in searches.md.${broken.length ? ` ${broken.length} link${broken.length === 1 ? '' : 's'} didn't work for a script; see each.` : ''}`,
       ...(proxy ? ['', `**Through your library:** each paper not free to read has a second link through your library's proxy (${proxy}); you sign in yourself, in your browser. Variable Machine never fetches through it.`] : []),
       ...(m.fields?.length ? ['', `**Fields**, from the sources' own labels: ${FIELDS.map((x) => `${x} ${kept.filter((i) => i.fields?.includes(x)).length}`).join(' · ')} · bridges (two or more fields) ${kept.filter(isBridge).length}${bridgesFirst ? ', listed first' : ''}.`] : []),
@@ -713,7 +723,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
         const overrode = d.student && d.student.decision !== d.screen?.decision
         const why = d.student?.reason ?? (overrode ? `kept by you (the screen said ${d.screen?.decision ?? 'nothing'}${d.screen?.reason ? `: ${d.screen.reason}` : ''})` : `${d.screen?.reason ?? ''}${d.student ? ' (you agreed)' : ''}`)
         const first = x.hits?.[0]
-        const link = d.link ? ` (link checked ${d.link.at.slice(0, 10)}: ${linkWords(d.link.status)})` : x.local && !/^https?:/.test(x.url) ? ' (your own copy: no link outside Variable Machine; add its DOI to make one)' : ''
+        const link = d.link ? ` (link checked ${d.link.at.slice(0, 10)}: ${d.link.via ? `the page answered a script ${d.link.status}, but ${d.link.via}; open it in your browser` : linkWords(d.link.status)})` : x.local && !/^https?:/.test(x.url) ? ' (your own copy: no link outside Variable Machine; add its DOI to make one)' : ''
         return [
           `## ${isBridge(x) ? '⇄ ' : ''}${x.title}${x.run === last && last > 1 ? ' (new)' : ''}`,
           '',
@@ -721,7 +731,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
           '',
           `- **Why:** ${why}`,
           `- **Decided by:** ${decidedBy(d)}`,
-          `- **Where:** ${x.url}${link}${x.oa && x.oa !== x.url ? ` · free to read: ${x.oa}` : x.oa ? ' · free to read' : ' · the full text may be paywalled'}${proxy && !x.oa && /^https?:/.test(x.url) ? ` · through your library: ${proxy}${x.url}` : ''}`,
+          `- **Where:** ${x.url}${link}${x.kind === 'artwork' ? ' · its page is free to view' : x.oa && x.oa !== x.url ? ` · free to read: ${x.oa}` : x.oa ? ' · free to read' : ' · the full text may be paywalled'}${x.licence ? ` · licence: ${x.licence}` : ''}${proxy && !x.oa && /^https?:/.test(x.url) ? ` · through your library: ${proxy}${x.url}` : ''}`,
           `- **Found:** in ${x.sources.join(', ')}${first ? `; by the search "${first.search}" in ${first.source}, ${first.at.slice(0, 10)}: ${first.address}` : `; ${x.found.slice(0, 2).join('; ')}`}${(x.hits?.length ?? 0) > 1 ? ` (and ${x.hits!.length - 1} more search${x.hits!.length === 2 ? '' : 'es'}: searches.md)` : ''}${x.cited ? ` · cited ${x.cited} times` : ''}`,
           ...(x.labels?.length ? [`- **Fields:** ${x.fields?.length ? x.fields.join(', ') : 'none of the three'}${isBridge(x) ? ' (a bridge)' : ''}, from ${x.labels.slice(0, 4).join('; ')}`] : []),
           ...(x.quotes?.length ? ['- **In its own words:**', ...x.quotes.slice(0, 2).map((q) => `  > “${q.text.slice(0, 300)}${q.text.length > 300 ? '…' : ''}” (${q.where})`)] : []),
@@ -731,7 +741,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
       }),
     ].join('\n')
     await fs.writeFile(dir(name, 'reading-list.md'), md)
-    await fs.writeFile(dir(name, 'references.bib'), bibtex(kept) + '\n')
+    await fs.writeFile(dir(name, 'references.bib'), bibtex(kept, Object.fromEntries(kept.flatMap((x) => (screen[x.key].link ? [[x.key, screen[x.key].link!.at]] : [])))) + '\n')
     const sm = [
       `# Searches: ${m.topic}`,
       '',
@@ -749,7 +759,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
     if (proxy) rec.proxy = proxy
     else delete rec.proxy
     await writeJson(dir(name, 'manifest.json'), rec)
-    print(`  links: ${todo.length - broken.length} work, ${broken.length} didn't answer a script with a page${broken.length ? ' (see each in the list)' : ''}`)
+    print(`  links: ${todo.length - refused.length} work, ${refused.length - broken.length} refused a script but their source has them, ${broken.length} not confirmed${broken.length ? ' (see each in the list)' : ''}`)
     print(`  ◂ workspace/research/${name}/reading-list.md, references.bib and searches.md: ${kept.length} kept${bridgesFirst ? `, ${kept.filter(isBridge).length} bridges first` : ''}`)
     return true
   })
@@ -952,7 +962,7 @@ export async function papersCommand(args: string[], line: string): Promise<boole
   const name = f.pos[0] ?? ''
   if (sub === 'keys') return keysCommand()
   const allowed: Record<string, string[]> = {
-    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'patents', 'patent', 'fields'],
+    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'media-art', 'artbase', 'patents', 'patent', 'fields'],
     screen: ['model', 'top', 'again', 'embed', 'as'],
     decide: ['reason'],
     add: ['title'],
@@ -963,7 +973,7 @@ export async function papersCommand(args: string[], line: string): Promise<boole
     judge: [],
   }
   if (!sub || !(sub in allowed) || !NAME.test(name)) {
-    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--patents us] [--fields humanities,sciences,technology]   find items')
+    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--media-art] [--artbase] [--patents us] [--fields humanities,sciences,technology]   find items')
     print('papers screen <name> [--top 40] [--embed <model>] [--as second --model <model>]   compare with the seeds, then the model: keep or skip, and why')
     print('papers decide <name> <key> keep|skip|undo [--reason "…"]   your decision, over the model\'s')
     print('papers add <name> uploads/<file>.pdf      your own copy, read in full')

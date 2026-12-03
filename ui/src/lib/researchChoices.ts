@@ -12,12 +12,12 @@ import { useSyncExternalStore } from 'react'
 export type Take = 'list' | 'view'
 /** How a point of view is trained: from all your decisions (Train), or only from where you overrode the screener (Prefer). */
 export type TrainFrom = 'all' | 'overrides'
-/** Where it searches. Europeana is planned (it needs a key; see the shared notes' research-sources-check.md); the rest are built. */
-export type Source = 'scholarship' | 'feeds' | 'patents' | 'archives' | 'newspapers' | 'europeana'
-export const SOURCES: Source[] = ['scholarship', 'patents', 'archives', 'newspapers', 'europeana', 'feeds']
-export const BUILT_SOURCES = new Set<Source>(['scholarship', 'feeds', 'patents', 'archives', 'newspapers'])
+/** Where it searches. Europeana is planned (it needs a key; see the shared notes' research-sources-check.md); the rest are built. Media art and ArtBase are the creative arts: Matters in Media Art, and Rhizome's ArtBase. */
+export type Source = 'scholarship' | 'feeds' | 'patents' | 'archives' | 'newspapers' | 'mediaArt' | 'artbase' | 'europeana'
+export const SOURCES: Source[] = ['scholarship', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'feeds']
+export const BUILT_SOURCES = new Set<Source>(['scholarship', 'feeds', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase'])
 /** The flag on papers search for each source besides scholarship and feeds. */
-export const SOURCE_FLAG: Partial<Record<Source, string[]>> = { archives: ['--archive'], newspapers: ['--newspapers'], patents: ['--patents', 'us'] }
+export const SOURCE_FLAG: Partial<Record<Source, string[]>> = { archives: ['--archive'], newspapers: ['--newspapers'], mediaArt: ['--media-art'], artbase: ['--artbase'], patents: ['--patents', 'us'] }
 /** The fields searches can be written for (papers search --fields); an item's field is its source's label. */
 export type Field = 'humanities' | 'sciences' | 'technology'
 export const FIELD_LIST: Field[] = ['humanities', 'sciences', 'technology']

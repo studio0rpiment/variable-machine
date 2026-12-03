@@ -3,8 +3,9 @@
  * and a package's research.js both use it. Search code finds real items, from
  * OpenAlex, Semantic Scholar, arXiv, Crossref, RSS feeds, the Internet
  * Archive (its catalogue and its full text), the Library of Congress's
- * newspapers and US patents (Google Patents pages, fetched by number only); a
- * model only writes the searches, screens and summarises. Nothing here asks a
+ * newspapers, US patents (Google Patents pages, fetched by number only) and,
+ * for the creative arts, Matters in Media Art's guidelines and Rhizome's
+ * ArtBase; a model only writes the searches, screens and summarises. Nothing here asks a
  * model for a citation, and no field (humanities, sciences, technology) comes
  * from a model: it is read from the source's own label.
  *
@@ -30,7 +31,7 @@ export interface Quote {
 }
 
 export interface Item {
-  /** what it is known by here: doi:…, arxiv:…, patent:US…, ia:<archive identifier>, or t:<normalised title> */
+  /** what it is known by here: doi:…, arxiv:…, patent:US…, ia:<archive identifier>, artbase:Q…, or t:<normalised title> */
   key: string
   title: string
   abstract: string
@@ -45,12 +46,20 @@ export interface Item {
   patent?: string
   /** an Internet Archive identifier: archive.org/details/<it> */
   archive?: string
+  /** a Rhizome ArtBase item, as Q2951: artbase.rhizome.org/wiki/<it> */
+  artbase?: string
+  /** what the source says it is, in its own words: journal-article, book-chapter, proceedings-article, preprint… (Crossref, OpenAlex) */
+  type?: string
+  /** an organisation as its author, when no person is named: Matters in Media Art */
+  org?: string
+  /** its own licence, as the source states it: CC BY 4.0, CC-BY-NC, "none stated (copyrighted to its artists)" */
+  licence?: string
   openalex?: string
   /** a copy anyone can read, when there is one */
   oa?: string
   /** how many works cite it, by the source that counted most */
   cited?: number
-  kind: 'paper' | 'article' | 'post' | 'patent' | 'book' | 'newspaper'
+  kind: 'paper' | 'article' | 'post' | 'patent' | 'book' | 'newspaper' | 'artwork'
   /** which sources had it */
   sources: string[]
   /** how it was found: a search, a seed's references or citations, a feed */
@@ -166,12 +175,13 @@ export const normTitle = (t: string) =>
 
 const cleanDoi = (d: string | undefined | null) => (d ? d.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:/i, '').trim().toLowerCase() || undefined : undefined)
 
-function keyOf(x: { doi?: string; arxiv?: string; patent?: string; archive?: string; title: string }) {
+function keyOf(x: { doi?: string; arxiv?: string; patent?: string; archive?: string; artbase?: string; title: string }) {
   if (x.doi && !/^10\.48550\/arxiv\./.test(x.doi)) return `doi:${x.doi}`
   if (x.arxiv) return `arxiv:${x.arxiv}`
   if (x.doi) return `doi:${x.doi}`
   if (x.patent) return `patent:${x.patent}`
   if (x.archive) return `ia:${x.archive}`
+  if (x.artbase) return `artbase:${x.artbase}`
   return `t:${normTitle(x.title)}`
 }
 
@@ -196,6 +206,10 @@ export function merge<T extends Item>(same: T, x: Item): T {
   same.arxiv ??= x.arxiv
   same.patent ??= x.patent
   same.archive ??= x.archive
+  same.artbase ??= x.artbase
+  same.type ??= x.type
+  same.org ??= x.org
+  same.licence ??= x.licence
   same.openalex ??= x.openalex
   same.oa ??= x.oa
   same.year ??= x.year
@@ -224,11 +238,13 @@ export function dedupe(items: Item[]): Item[] {
   const byTitle = new Map<string, Item>()
   for (const x of items) {
     const t = normTitle(x.title)
-    const same = byKey.get(x.key) ?? (x.patent ? byKey.get(`patent:${x.patent}`) : undefined) ?? (t.length > 12 ? byTitle.get(t) : undefined)
+    // an artwork is one by its ArtBase id only: works share titles ("Untitled"), and a paper may be named for one
+    const byName = t.length > 12 && !x.artbase
+    const same = byKey.get(x.key) ?? (x.patent ? byKey.get(`patent:${x.patent}`) : undefined) ?? (byName ? byTitle.get(t) : undefined)
     if (!same) {
       const copy = { ...x, sources: [...x.sources], found: [...x.found] }
       byKey.set(x.key, copy)
-      if (t.length > 12) byTitle.set(t, copy)
+      if (byName) byTitle.set(t, copy)
       continue
     }
     byKey.set(x.key, merge(same, x))
@@ -312,6 +328,7 @@ function fromOpenAlex(w: OaWork, found: string, h?: Hit): Item | null {
     oa: w.open_access?.is_oa ? (w.open_access.oa_url ?? undefined) : undefined,
     cited: w.cited_by_count,
     kind: 'paper',
+    ...(w.type && { type: w.type }),
     sources: ['openalex'],
     found: [found],
     labels: (w.topics ?? []).flatMap((t) => (t.field?.display_name ? [`OpenAlex: ${t.field.display_name}${t.domain?.display_name ? ` (${t.domain.display_name})` : ''}`] : [])),
@@ -443,6 +460,7 @@ export async function searchArxiv(q: string, n: number): Promise<Item[]> {
       arxiv: id,
       oa: id ? `https://arxiv.org/pdf/${id}` : undefined,
       kind: 'paper',
+      type: 'preprint',
       sources: ['arxiv'],
       found: [`search: ${q}`],
       labels: [...e.matchAll(/<category[^>]*term="([^"]+)"/g)].map((m) => `arXiv: ${m[1]}`),
@@ -485,6 +503,7 @@ export async function searchCrossref(q: string, n: number): Promise<Item[]> {
             doi: cleanDoi(w.DOI),
             cited: w['is-referenced-by-count'],
             kind: 'paper',
+            ...(w.type && { type: w.type }),
             sources: ['crossref'],
             found: [`search: ${q}`],
             hits: [h],
@@ -544,6 +563,8 @@ interface IaDoc {
 const one = (v: string | string[] | number | undefined) => (Array.isArray(v) ? v[0] : v)
 const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : [])
 const iaYear = (v: number | string | undefined) => Number(String(v ?? '').slice(0, 4)) || undefined
+/** A catalogue's name, as a person's name: "Steffens, Bradley, 1955-" → "Steffens, Bradley" (the dates are the catalogue's, not the name). */
+const iaName = (v: string) => plain(v).replace(/,?\s*(?:b\.\s*)?\d{3,4}\??-(?:\d{3,4})?\.?$/, '').replace(/,\s*$/, '').trim()
 
 /**
  * Texts in the Internet Archive whose catalogue entry (title, description,
@@ -565,7 +586,7 @@ export async function searchArchive(q: string, n: number): Promise<Item[]> {
       item({
         title,
         abstract: plain(many(x.description).join(' ')).slice(0, 1500),
-        authors: many(x.creator).map(plain),
+        authors: many(x.creator).map(iaName),
         year: iaYear(x.year ?? x.date),
         venue: 'Internet Archive',
         url: page,
@@ -614,7 +635,7 @@ export async function searchArchiveText(q: string, n: number): Promise<Item[]> {
       item({
         title,
         abstract: passages.join(' … ').slice(0, 1500),
-        authors: (x.fields?.meta_creator ?? []).map(plain),
+        authors: (x.fields?.meta_creator ?? []).map(iaName),
         year: x.fields?.meta_year?.[0] ?? iaYear(x.fields?.meta_date?.[0]),
         venue: 'Internet Archive',
         url: page,
@@ -698,6 +719,231 @@ export async function searchNewspapers(q: string, n: number, passages = 2): Prom
     )
   }
   return out
+}
+
+/* ---------- the creative arts: Matters in Media Art ---------- */
+
+/**
+ * Matters in Media Art (mattersinmediaart.org): guidelines for acquiring,
+ * documenting, lending and preserving media artworks, by the New Art Trust,
+ * MoMA, SFMOMA and Tate. Its content is CC BY 4.0 and its code MIT (its About
+ * page); it has no robots.txt and no terms against automated access. It has no
+ * search, so its six guideline pages (not About, whose staff lists match any
+ * search) are fetched once a run, a second apart, and searched here, section
+ * by section. Served over http only: its https
+ * certificate is GitHub's, not its own.
+ *
+ * Checked on 3 December 2026 and not built, each for its own reason:
+ * Rhizome's own site answers scripts with a Cloudflare challenge, and its
+ * robots.txt shuts out AI crawlers (its ArtBase is searched through its query
+ * service: below); Media Art Archives is a landing page, whose
+ * Archive of Digital Art forbids every robot (robots.txt), whose AURORA
+ * ARchive didn't answer and whose Radiance asks for a written agreement for
+ * any use; the Thoma Foundation's terms forbid linking to any page but its
+ * home page without written consent; Media Art Xploration's terms forbid "any
+ * robot, spider or other similar automatic technology"; ArtStation and CIFRA
+ * refuse scripts outright (a 403, a bot challenge).
+ */
+export const MIMA = 'http://mattersinmediaart.org'
+const MIMA_PAGES = ['acquiring-time-based-media-art', 'assessing-time-based-media-art', 'lending-time-based-media', 'sustaining-your-collection', 'faq', 'external-resources']
+export const MIMA_TERMS = 'Matters in Media Art: content CC BY 4.0, code MIT (mattersinmediaart.org/about.html)'
+
+interface MimaSection {
+  page: string
+  title: string
+  heading: string
+  anchor: string
+  text: string
+}
+let mimaSections: Promise<MimaSection[]> | null = null
+
+/** Every section of the six pages: its page, its heading, the nearest anchor above it, and its text. Fetched once. */
+function mimaRead(): Promise<MimaSection[]> {
+  mimaSections ??= (async () => {
+    const out: MimaSection[] = []
+    for (const p of MIMA_PAGES) {
+      const url = `${MIMA}/${p}.html`
+      await paced('mattersinmediaart.org', 1000)
+      const res = await get(url)
+      if (!res.ok) throw new Error(`Matters in Media Art answered ${res.status} for ${p}.html`)
+      // scripts, menus and Material icons (their names are text: play_for_work) out
+      const html = (await res.text()).replace(/<(script|style|nav|footer)[\s\S]*?<\/\1>/gi, '').replace(/<i [^>]*material-icons[^>]*>[^<]*<\/i>/gi, '')
+      const title = plain(tag(html, 'title')) || p
+      let anchor = ''
+      // cut at every heading: each piece is a heading and the text under it
+      for (const part of html.split(/(?=<h[1-4][\s>])/i)) {
+        const h = /^<h[1-4]([^>]*)>([\s\S]*?)<\/h[1-4]>/i.exec(part)
+        const id = h ? /\bid="([^"]+)"/.exec(h[1])?.[1] : undefined
+        if (id) anchor = id
+        const text = plain(h ? part.slice(h[0].length) : part)
+        if (!h || text.length < 80) continue
+        out.push({ page: p, title, heading: plain(h[2]) || title, anchor, text })
+      }
+    }
+    return out
+  })().catch((err: Error) => {
+    mimaSections = null
+    throw err
+  })
+  return mimaSections
+}
+
+const STOP = new Set(['the', 'and', 'for', 'with', 'from', 'into', 'its', 'their', 'that', 'this', 'how', 'what', 'art', 'arts'])
+const stem = (w: string) => w.replace(/(ing|ed|es|s)$/, '')
+
+/**
+ * The sections of Matters in Media Art that have most of the search's words,
+ * best first. Each is an item of its own, with its page and anchor, and the
+ * passage where the words are as its quote.
+ */
+export async function searchMediaArt(q: string, n: number): Promise<Item[]> {
+  const words = [...new Set(q.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)))]
+  if (!words.length) return []
+  const sections = await mimaRead()
+  const h = hit('matters in media art', q, `${MIMA}/ (its six pages, searched here)`)
+  const need = words.length === 1 ? 1 : Math.max(2, Math.ceil(words.length / 2))
+  return sections
+    .map((s) => ({ s, lower: s.text.toLowerCase(), has: words.filter((w) => s.text.toLowerCase().includes(stem(w))) }))
+    .filter((x) => x.has.length >= need)
+    .sort((a, b) => b.has.length - a.has.length)
+    .slice(0, n)
+    .map(({ s, has, lower }) => {
+      // the passage: from the start of the sentence before the first word found, or else a word's start
+      const first = lower.indexOf(stem(has[0]))
+      const back = Math.max(0, first - 150)
+      const sentence = s.text.lastIndexOf('. ', back)
+      const at = sentence >= 0 ? sentence + 2 : back && s.text.lastIndexOf(' ', back) + 1
+      const url = `${MIMA}/${s.page}.html${s.anchor ? `#${s.anchor}` : ''}`
+      // a section headed only by its page's title is named by its anchor, so two of them stay two items
+      const heading = s.heading !== s.title ? s.heading : s.anchor ? s.anchor.replace(/-\d+$/, '').replace(/-/g, ' ') : ''
+      return item({
+        title: heading ? `${s.title}: ${heading}` : s.title,
+        abstract: s.text.slice(0, 1500),
+        authors: [],
+        year: 2015,
+        venue: 'Matters in Media Art (New Art Trust, MoMA, SFMOMA, Tate)',
+        org: 'Matters in Media Art',
+        licence: 'CC BY 4.0',
+        url,
+        oa: url,
+        kind: 'article',
+        sources: ['matters in media art'],
+        found: [`media art: ${q}`],
+        labels: ['Matters in Media Art: Art'],
+        quotes: [{ text: s.text.slice(at, at + 600).trim(), where: `${heading ? `"${heading}", ` : ''}${s.title}: ${url} (CC BY 4.0)` }],
+        hits: [h],
+      })
+    })
+}
+
+/* ---------- the creative arts: Rhizome's ArtBase ---------- */
+
+/**
+ * Rhizome's ArtBase: born-digital and net art since 1999, about 2,350
+ * artworks, kept as linked open data. Searched through its public SPARQL
+ * endpoint (the address its own query page uses, from
+ * github.com/rhizomedotorg/artbase-query-gui), which answers scripts; the
+ * wiki pages themselves send scripts a Cloudflare check, so an item's page is
+ * linked, never fetched.
+ *
+ * One query a run fetches every artwork's record: title, artists, year, the
+ * ArtBase's old tags and the artwork's licence. Searches are matched here
+ * against those, so a search costs the ArtBase nothing more. The artworks'
+ * descriptions are on the wiki pages, not in the query service, so an item's
+ * text is its record. Terms: the licence of the metadata isn't stated where a
+ * script can read it; the ArtBase's FAQ presumes each artwork copyrighted to
+ * its artists unless it states a licence (243 do: CC, GPL or all rights
+ * reserved), and the licence is kept with each item.
+ */
+export const ARTBASE_SPARQL = 'https://query.artbase.rhizome.org/sparql'
+export const ARTBASE_TERMS = 'Rhizome ArtBase: records from its public SPARQL endpoint; each artwork copyrighted to its artists unless it states a licence (kept with the item)'
+
+interface ArtbaseRecord {
+  id: string
+  title: string
+  artists: string[]
+  year?: number
+  tags: string
+  licence?: string
+}
+let artbaseRecords: Promise<ArtbaseRecord[]> | null = null
+
+const ARTBASE_QUERY = `PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX wdt: <https://artbase.rhizome.org/prop/direct/>
+PREFIX wd: <https://artbase.rhizome.org/entity/>
+SELECT ?a ?title (SAMPLE(?inc) AS ?year) (GROUP_CONCAT(DISTINCT ?artist; separator="|") AS ?artists) (GROUP_CONCAT(DISTINCT ?tg; separator=", ") AS ?tags) (SAMPLE(?licl) AS ?licence) WHERE {
+  ?a wdt:P3 wd:Q5 . ?a rdfs:label ?title FILTER(LANG(?title) = "en")
+  OPTIONAL { ?a wdt:P26 ?inc }
+  OPTIONAL { ?a wdt:P29 ?ar . ?ar rdfs:label ?artist FILTER(LANG(?artist) = "en") }
+  OPTIONAL { ?a wdt:P48 ?tg }
+  OPTIONAL { ?a wdt:P54 ?lic . ?lic rdfs:label ?licl FILTER(LANG(?licl) = "en") }
+} GROUP BY ?a ?title`
+
+/** Every artwork's record, fetched once. */
+function artbaseRead(): Promise<ArtbaseRecord[]> {
+  artbaseRecords ??= (async () => {
+    const url = `${ARTBASE_SPARQL}?query=${encodeURIComponent(ARTBASE_QUERY)}`
+    const res = await get(url, { accept: 'application/sparql-results+json' }, true, 60_000)
+    if (!res.ok) throw new Error(`the ArtBase's query service answered ${res.status}`)
+    const d = (await res.json()) as { results?: { bindings?: Record<string, { value: string }>[] } }
+    return (d.results?.bindings ?? []).flatMap((b) => {
+      const id = /\/entity\/(Q\d+)$/.exec(b.a?.value ?? '')?.[1]
+      if (!id || !b.title?.value) return []
+      return [{ id, title: b.title.value, artists: (b.artists?.value ?? '').split('|').filter(Boolean), year: Number(b.year?.value.slice(0, 4)) || undefined, tags: b.tags?.value ?? '', licence: b.licence?.value }]
+    })
+  })().catch((err: Error) => {
+    artbaseRecords = null
+    throw err
+  })
+  return artbaseRecords
+}
+
+/** A record's words, for matching whole words: "glitch" finds "Glitchometry", "art" doesn't find "party". */
+const tokens = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+const hasWord = (ts: string[], w: string) => ts.some((t) => t.startsWith(stem(w)))
+
+/**
+ * The ArtBase's artworks whose title, artists or tags have the search's
+ * words, best first. A word counts by how rare it is in the ArtBase (one on
+ * every other record, like the tag "historical", counts for almost nothing),
+ * and twice in the title; an artwork needs at least one word found on fewer
+ * than 2 in 100 records.
+ */
+export async function searchArtbase(q: string, n: number): Promise<Item[]> {
+  const words = [...new Set(q.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)))]
+  if (!words.length) return []
+  const records = await artbaseRead()
+  // the address is the query itself: open it to get every record the words were matched against
+  const h = hit('rhizome artbase', q, `${ARTBASE_SPARQL}?query=${encodeURIComponent(ARTBASE_QUERY)}`)
+  const read = records.map((r) => ({ r, title: tokens(r.title), rest: tokens(`${r.artists.join(' ')} ${r.tags}`) }))
+  const rare = new Map(words.map((w) => [w, read.filter((x) => hasWord(x.title, w) || hasWord(x.rest, w)).length]))
+  const weight = (w: string) => Math.log(records.length / (1 + rare.get(w)!))
+  return read
+    .map((x) => {
+      const has = words.filter((w) => hasWord(x.title, w) || hasWord(x.rest, w))
+      return { r: x.r, has, score: has.reduce((k, w) => k + weight(w) * (hasWord(x.title, w) ? 2 : 1), 0) }
+    })
+    .filter((x) => x.has.some((w) => rare.get(w)! < records.length * 0.02))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, n)
+    .map(({ r }) => {
+      const record = [`artwork${r.artists.length ? ` by ${r.artists.join(', ')}` : ''}${r.year ? `, ${r.year}` : ''}`, r.tags && `tags: ${r.tags}`, `licence: ${r.licence ?? 'none stated (copyrighted to its artists)'}`].filter(Boolean).join('; ')
+      return item({
+        title: r.title,
+        abstract: record,
+        authors: r.artists,
+        year: r.year,
+        venue: 'Rhizome ArtBase',
+        url: `https://artbase.rhizome.org/wiki/${r.id}`,
+        artbase: r.id,
+        licence: r.licence ?? 'none stated (copyrighted to its artists)',
+        kind: 'artwork',
+        sources: ['rhizome artbase'],
+        found: [`artbase: ${q}`],
+        labels: ['Rhizome ArtBase: Art'],
+        hits: [h],
+      })
+    })
 }
 
 /* ---------- US patents, by number ---------- */
@@ -803,10 +1049,11 @@ export async function followCitations(works: OaWork[], n: number, keys: Keys = {
 /**
  * The sources besides scholarship, each its own flag on papers search, each
  * searched with the same searches: the archive's catalogue and full text, the
- * newspapers, and then US patents, whose numbers are read from what the
+ * newspapers, media art (Matters in Media Art), Rhizome's ArtBase, and then
+ * US patents, whose numbers are read from what the
  * archive and the newspapers found (and from --patent).
  */
-export type More = 'archive' | 'newspapers' | 'patents'
+export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase'
 export async function searchMore(more: More[], queries: string[], per: number, opts: { patents?: string[]; say: (s: string) => void; stopped?: () => boolean; log: Searched[] }): Promise<Item[]> {
   const found: Item[] = []
   const run = async (source: string, search: string, job: () => Promise<Item[]>) => {
@@ -841,6 +1088,8 @@ export async function searchMore(more: More[], queries: string[], per: number, o
     await each('archive full text', (q) => searchArchiveText(q, per))
   }
   if (more.includes('newspapers')) await each('newspapers', (q) => searchNewspapers(q, Math.min(per, 20)))
+  if (more.includes('media-art')) await each('media art', (q) => searchMediaArt(q, per))
+  if (more.includes('artbase')) await each('rhizome artbase', (q) => searchArtbase(q, per))
   if (more.includes('patents')) {
     // the numbers: given, and read from the archive's and newspapers' passages
     const from = new Map<string, string>()
@@ -904,7 +1153,7 @@ export function queryPrompt(topic: string, seeds: Item[], n: number, field?: Fie
 export const judgeSystem = (topic: string) => `You judge whether a paper or article is relevant to a research topic. Topic: ${topic}. Keep it only if someone researching this topic should read it. Answer "keep" or "skip", then a colon and one short sentence (under 25 words) saying why.`
 
 export const judgeInput = (x: Pick<Item, 'title' | 'abstract' | 'year' | 'venue'> & { kind?: Item['kind'] }) =>
-  `Title: ${x.title}${x.year ? `\nYear: ${x.year}` : ''}${x.venue ? `\nVenue: ${x.venue}` : ''}\n${x.kind === 'book' || x.kind === 'newspaper' ? 'Passages' : x.kind === 'patent' ? 'Text' : 'Abstract'}: ${x.abstract ? x.abstract.slice(0, 1800) : '(none: only the title is known)'}`
+  `Title: ${x.title}${x.year ? `\nYear: ${x.year}` : ''}${x.venue ? `\nVenue: ${x.venue}` : ''}\n${x.kind === 'book' || x.kind === 'newspaper' ? 'Passages' : x.kind === 'patent' ? 'Text' : x.kind === 'artwork' ? 'Record' : 'Abstract'}: ${x.abstract ? x.abstract.slice(0, 1800) : '(none: only the title is known)'}`
 
 export const DECISION_SCHEMA = { type: 'object', properties: { decision: { type: 'string', enum: ['keep', 'skip'] }, reason: { type: 'string' } }, required: ['decision', 'reason'] }
 
@@ -929,7 +1178,7 @@ export const SUMMARY_SCHEMA = {
 
 export const summaryPrompt = (topic: string, x: Item, text = x.abstract) =>
   [
-    `Summarise what this ${x.kind === 'paper' ? 'paper' : x.kind === 'patent' ? 'patent' : 'piece'} offers someone researching: ${topic}.`,
+    `Summarise what this ${x.kind === 'paper' ? 'paper' : x.kind === 'patent' ? 'patent' : x.kind === 'artwork' ? 'artwork' : 'piece'} offers someone researching: ${topic}.`,
     'Write at most 3 claims. Each claim is one short sentence, with a quote: words copied exactly from the text below that support it. Use only the text below.',
     '',
     `Title: ${x.title}`,
@@ -1005,7 +1254,7 @@ export interface Decision {
   readFor?: Field
   summary?: { claim: string; quote: string; from: string }[]
   /** the link checked when the list was made */
-  link?: { url: string; status: number; at: string }
+  link?: { url: string; status: number; at: string; via?: string }
 }
 
 export const finalOf = (d: Decision | undefined) => d?.student?.decision ?? d?.screen?.decision
@@ -1059,9 +1308,12 @@ export async function checkLink(url: string): Promise<number> {
 /** The link an item is checked and cited by: its DOI, arXiv, patent, archive or newspaper page. */
 export const linkOf = (x: Item) => x.url
 
+/** A person's family name, as BibTeX reads it: "Magoun, Alexander B" → Magoun; "Paul Dudley White" → White. */
+const family = (name: string) => (name.includes(',') ? name.split(',')[0] : (name.trim().split(/\s+/).pop() ?? '')).trim()
+
 const bibKey = (x: Item, used: Set<string>) => {
-  const who = normTitle(x.authors[0]?.split(' ').pop() ?? 'anon').replace(/ /g, '') || 'anon'
-  const word = normTitle(x.title).split(' ').find((w) => w.length > 3) ?? 'item'
+  const who = normTitle(x.authors[0] ? family(x.authors[0]) : (x.org ?? 'anon')).replace(/ /g, '') || 'anon'
+  const word = normTitle(x.title).split(' ').find((w) => w.length > 3 && !/^\d+$/.test(w)) ?? 'item'
   let k = `${who}${x.year ?? ''}${word}`
   for (let i = 2; used.has(k); i++) k = `${who}${x.year ?? ''}${word}${i}`
   used.add(k)
@@ -1069,28 +1321,98 @@ const bibKey = (x: Item, used: Set<string>) => {
 }
 const bibEsc = (s: string) => s.replace(/[{}\\]/g, '').replace(/([&%$#_])/g, '\\$1')
 
-/** BibTeX for a list of items, from what the sources said (never from a model). */
-export function bibtex(items: Item[]) {
+/** The BibTeX entry type, from what the source says the item is; a paper whose source names no type is an article. */
+const BIB_TYPE: Record<string, string> = {
+  'journal-article': 'article',
+  article: 'article',
+  review: 'article',
+  letter: 'article',
+  editorial: 'article',
+  'book-chapter': 'incollection',
+  'book-section': 'incollection',
+  'reference-entry': 'incollection',
+  book: 'book',
+  monograph: 'book',
+  'edited-book': 'book',
+  'reference-book': 'book',
+  'proceedings-article': 'inproceedings',
+  dissertation: 'phdthesis',
+  report: 'techreport',
+  preprint: 'misc',
+  'posted-content': 'misc',
+  dataset: 'misc',
+}
+
+/**
+ * BibTeX for a list of items, from what the sources said (never from a
+ * model): the entry type from the source's own type, the container in the
+ * field that type has (journal, booktitle), an organisation as author where
+ * no person is named, and the date each link was checked as urldate.
+ */
+export function bibtex(items: Item[], checked: Record<string, string> = {}) {
   const used = new Set<string>()
   return items
     .map((x) => {
-      const kind = x.kind === 'paper' ? (x.arxiv && !x.doi ? 'misc' : 'article') : x.kind === 'patent' ? 'patent' : x.kind === 'book' ? 'book' : 'online'
-      const f: [string, string | undefined][] = [
+      const preprintOnly = x.venue === 'arXiv' || x.type === 'preprint' || x.type === 'posted-content'
+      const kind =
+        x.kind === 'paper' ? (preprintOnly ? 'misc' : (BIB_TYPE[x.type ?? ''] ?? 'article')) : x.kind === 'patent' ? 'patent' : x.kind === 'book' ? 'book' : x.kind === 'newspaper' || x.kind === 'artwork' ? 'misc' : 'online'
+      const container = kind === 'article' ? 'journal' : kind === 'incollection' || kind === 'inproceedings' ? 'booktitle' : kind === 'book' || kind === 'phdthesis' || kind === 'techreport' || kind === 'patent' ? 'note' : 'howpublished'
+      const notes = [
+        kind === 'patent' ? x.venue : undefined,
+        x.kind === 'artwork' ? `artwork, Rhizome ArtBase ${x.artbase}` : undefined,
+        preprintOnly && x.doi ? 'arXiv preprint; published version at its DOI' : undefined,
+        x.licence ? `licence: ${x.licence}` : undefined,
+      ].filter(Boolean)
+      const f: [string, string | undefined, boolean?][] = [
         ['title', x.title],
-        ['author', x.authors.length ? x.authors.join(' and ') : undefined],
+        // an organisation goes in double braces, so BibTeX doesn't read it as a first and last name
+        ['author', x.authors.length ? x.authors.map(bibEsc).join(' and ') : x.org ? `{${bibEsc(x.org)}}` : undefined, true],
         ['year', x.year ? String(x.year) : undefined],
-        [kind === 'article' ? 'journal' : 'howpublished', x.venue],
-        ['number', x.patent],
+        [container, kind === 'patent' || (kind === 'misc' && preprintOnly) ? (preprintOnly ? 'arXiv' : undefined) : x.venue],
+        ['type', kind === 'patent' ? 'US patent' : undefined],
+        ['number', x.patent?.replace(/^US/, '')],
+        ['note', notes.length ? notes.join('; ') : undefined],
         ['doi', x.doi],
         ['eprint', x.arxiv],
         ['archivePrefix', x.arxiv ? 'arXiv' : undefined],
         ['url', x.url],
+        ['urldate', checked[x.key]?.slice(0, 10)],
       ]
+      const seen = new Set<string>()
       return `@${kind}{${bibKey(x, used)},\n${f
-        .filter(([, v]) => v)
+        .filter(([k, v]) => v && !seen.has(k) && seen.add(k))
         // identifiers and addresses go in as they are: BibTeX reads them verbatim
-        .map(([k, v]) => `  ${k} = {${['doi', 'url', 'eprint'].includes(k) ? v!.replace(/[{}]/g, '') : bibEsc(v!)}}`)
+        .map(([k, v, raw]) => `  ${k} = {${raw ? v : ['doi', 'url', 'eprint'].includes(k) ? v!.replace(/[{}]/g, '') : bibEsc(v!)}}`)
         .join(',\n')}\n}`
     })
     .join('\n\n')
+}
+
+/**
+ * A second check for a link that refused a script (a publisher's 403, the
+ * Library of Congress, the ArtBase's Cloudflare check): the item asked for in
+ * its source's own registry. Returns what was found, in words, or nothing.
+ */
+export async function checkElsewhere(x: Item): Promise<string | undefined> {
+  try {
+    if (x.doi) {
+      const res = await get(`https://api.crossref.org/works/${encodeURIComponent(x.doi)}`, {}, true, 15_000)
+      if (res.ok) return `the DOI ${x.doi} is registered: Crossref names it "${plain(((await res.json()) as { message?: { title?: string[] } }).message?.title?.[0] ?? '').slice(0, 80)}"`
+      const ra = await get(`https://doi.org/api/handles/${encodeURIComponent(x.doi)}`, {}, true, 15_000)
+      if (ra.ok) return `the DOI ${x.doi} is registered (doi.org's handle record)`
+    }
+    if (x.artbase) {
+      const q = `ASK { <https://artbase.rhizome.org/entity/${x.artbase}> <http://www.w3.org/2000/01/rdf-schema#label> ?l }`
+      const res = await get(`${ARTBASE_SPARQL}?query=${encodeURIComponent(q)}`, { accept: 'application/sparql-results+json' }, true, 15_000)
+      if (res.ok && ((await res.json()) as { boolean?: boolean }).boolean) return `the ArtBase's query service has ${x.artbase}`
+    }
+    if (/(^|\.)loc\.gov\//.test(new URL(x.url).host + '/')) {
+      await paced('loc.gov', LOC_GAP)
+      const res = await get(`${x.url}${x.url.includes('?') ? '&' : '?'}fo=json`, {}, false, 30_000)
+      if (res.ok) return "the Library of Congress's record of the page answers (its JSON)"
+    }
+  } catch {
+    // no second check: the first one stands
+  }
+  return undefined
 }

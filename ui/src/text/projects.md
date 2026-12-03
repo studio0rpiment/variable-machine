@@ -1465,7 +1465,7 @@ a reading list with why each item is relevant, a BibTeX file, a library of every
 ### What it can't do
 `projects.research.limits`
 
-It reads abstracts, the archives' and newspapers' passages and the start of each patent; it reads a full text only when one is free to read or you add your own copy, and never through your library's proxy. US patents come in by number only: Google Patents forbids automated search. Searches are written in today's words, so old newspapers and gazettes are reached only where the words match. There is no official Substack search: a Substack or a blog comes in by its feed address (name.substack.com/feed).
+It reads abstracts, the archives' and newspapers' passages and the start of each patent; it reads a full text only when one is free to read or you add your own copy, and never through your library's proxy. US patents come in by number only: Google Patents forbids automated search. Searches are written in today's words, so old newspapers and gazettes are reached only where the words match. There is no official Substack search: a Substack or a blog comes in by its feed address (name.substack.com/feed). The creative arts are the thinnest: most media art archives refuse automated searches (the Archive of Digital Art, ArtStation, CIFRA) or their terms forbid them (the Thoma Foundation, Media Art Xploration), so Matters in Media Art and Rhizome's ArtBase are searched. An ArtBase artwork comes in by its record (title, artists, year, tags), not its description, which is only on its page.
 
 ### Step: search
 `projects.research.search`
@@ -2449,6 +2449,26 @@ newspapers
 `projects.research.source.newspapers.about`
 
 the Library of Congress: US newspapers, 1756–1963, searched word by word
+
+### Source: media art
+`projects.research.source.mediaArt`
+
+media art
+
+### Source: media art, about
+`projects.research.source.mediaArt.about`
+
+the creative arts: Matters in Media Art, guidelines by the New Art Trust, MoMA, SFMOMA and Tate for acquiring, lending and preserving media artworks, searched section by section (CC BY 4.0)
+
+### Source: ArtBase
+`projects.research.source.artbase`
+
+ArtBase
+
+### Source: ArtBase, about
+`projects.research.source.artbase.about`
+
+the creative arts: Rhizome's ArtBase, about 2,350 born-digital and net artworks since 1999, searched by title, artist and tag through its public query service; each keeps its own licence
 
 ### Source: Europeana
 `projects.research.source.europeana`

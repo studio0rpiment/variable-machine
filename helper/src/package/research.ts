@@ -48,7 +48,7 @@ export interface ResearchConfig {
   top: number
   /** results per search, per source */
   per: number
-  /** the other sources searched: archive, newspapers, patents (older packages have none) */
+  /** the other sources searched: archive, newspapers, media-art, artbase, patents (older packages have none) */
   more?: More[]
   /** US patent numbers to fetch every run */
   patents?: string[]
