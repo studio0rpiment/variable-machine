@@ -81,6 +81,7 @@ function CardsView() {
   const c = useDreamChoices()
   return (
     <div className="dream-view dream-cards">
+      <p className="label label--muted">{say('projects.dream.view.cardsFrom')}</p>
       {QUALITIES.map((q) => (
         <CardsRow key={q} q={q} set={c.cards === 'demo' ? `${c.demo}-${q}` : c.sets[q]} own={c.cards === 'own'} />
       ))}

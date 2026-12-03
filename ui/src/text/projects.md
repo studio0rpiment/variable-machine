@@ -723,6 +723,11 @@ the {q} set's name
 
 uploading…
 
+### Step view: the cards, where they come from
+`projects.dream.view.cardsFrom`
+
+Choose her own pictures or the demo deck under “where the cards come from”, at the top.
+
 ### Step view: upload pictures
 `projects.dream.view.upload`
 

@@ -152,6 +152,7 @@ export const WORDS = {
   "projects.dream.mode.room": "try a visitor, then open the room",
   "projects.dream.view.setName": "the {q} set's name",
   "projects.dream.view.uploading": "uploading…",
+  "projects.dream.view.cardsFrom": "Choose her own pictures or the demo deck under “where the cards come from”, at the top.",
   "projects.dream.view.upload": "upload pictures into images/{set}",
   "projects.dream.view.noDeck": "no deck yet: run the deck step",
   "projects.dream.view.textsAbout": "The guide texts chosen above. Upload your own writing as .txt or .md; it is added to them.",
