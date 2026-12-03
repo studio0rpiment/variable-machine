@@ -31,7 +31,7 @@ export interface Quote {
 }
 
 export interface Item {
-  /** what it is known by here: doi:…, arxiv:…, patent:US…, ia:<archive identifier>, artbase:Q…, or t:<normalised title> */
+  /** what it is known by here: doi:…, arxiv:…, patent:US…, ia:<archive identifier>, artbase:Q…, europeana:/<dataset>/<record>, u:<address> (an item you entered yourself), or t:<normalised title> */
   key: string
   title: string
   abstract: string
@@ -48,6 +48,8 @@ export interface Item {
   archive?: string
   /** a Rhizome ArtBase item, as Q2951: artbase.rhizome.org/wiki/<it> */
   artbase?: string
+  /** a Europeana record, as /227/https___id_kulturpool_at_…: europeana.eu/item<it> */
+  europeana?: string
   /** what the source says it is, in its own words: journal-article, book-chapter, proceedings-article, preprint… (Crossref, OpenAlex) */
   type?: string
   /** an organisation as its author, when no person is named: Matters in Media Art */
@@ -89,7 +91,7 @@ const TIMEOUT = 20_000
 export interface Keys {
   openalex?: string
   semanticScholar?: string
-  /** later: EPO Open Patent Services and Europeana, each with a free key */
+  /** EPO Open Patent Services (later), and Europeana (--europeana), each with a free key of your own */
   epoKey?: string
   epoSecret?: string
   europeana?: string
@@ -175,13 +177,14 @@ export const normTitle = (t: string) =>
 
 const cleanDoi = (d: string | undefined | null) => (d ? d.replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:/i, '').trim().toLowerCase() || undefined : undefined)
 
-function keyOf(x: { doi?: string; arxiv?: string; patent?: string; archive?: string; artbase?: string; title: string }) {
+function keyOf(x: { doi?: string; arxiv?: string; patent?: string; archive?: string; artbase?: string; europeana?: string; title: string }) {
   if (x.doi && !/^10\.48550\/arxiv\./.test(x.doi)) return `doi:${x.doi}`
   if (x.arxiv) return `arxiv:${x.arxiv}`
   if (x.doi) return `doi:${x.doi}`
   if (x.patent) return `patent:${x.patent}`
   if (x.archive) return `ia:${x.archive}`
   if (x.artbase) return `artbase:${x.artbase}`
+  if (x.europeana) return `europeana:${x.europeana}`
   return `t:${normTitle(x.title)}`
 }
 
@@ -207,6 +210,7 @@ export function merge<T extends Item>(same: T, x: Item): T {
   same.patent ??= x.patent
   same.archive ??= x.archive
   same.artbase ??= x.artbase
+  same.europeana ??= x.europeana
   same.type ??= x.type
   same.org ??= x.org
   same.licence ??= x.licence
@@ -238,13 +242,13 @@ export function dedupe(items: Item[]): Item[] {
   const byTitle = new Map<string, Item>()
   for (const x of items) {
     const t = normTitle(x.title)
-    // an artwork is one by its ArtBase id only: works share titles ("Untitled"), and a paper may be named for one
-    const byName = t.length > 12 && !x.artbase
-    const same = byKey.get(x.key) ?? (x.patent ? byKey.get(`patent:${x.patent}`) : undefined) ?? (byName ? byTitle.get(t) : undefined)
+    // an artwork is one by its record's id: works share titles ("Untitled"), and a paper may be named for one; but one work photographed several times at one archive in Europeana is one
+    const name = x.kind !== 'artwork' ? (t.length > 12 ? t : undefined) : x.europeana && t.length > 3 ? `europeana|${x.venue}|${t}` : undefined
+    const same = byKey.get(x.key) ?? (x.patent ? byKey.get(`patent:${x.patent}`) : undefined) ?? (name ? byTitle.get(name) : undefined)
     if (!same) {
       const copy = { ...x, sources: [...x.sources], found: [...x.found] }
       byKey.set(x.key, copy)
-      if (byName) byTitle.set(t, copy)
+      if (name) byTitle.set(name, copy)
       continue
     }
     byKey.set(x.key, merge(same, x))
@@ -743,6 +747,16 @@ export async function searchNewspapers(q: string, n: number, passages = 2): Prom
  * home page without written consent; Media Art Xploration's terms forbid "any
  * robot, spider or other similar automatic technology"; ArtStation and CIFRA
  * refuse scripts outright (a 403, a bot challenge).
+ *
+ * Checked again the same day, for a channel meant for scripts (OAI-PMH, IIIF,
+ * an open API or data dump, Europeana, a Wikidata identifier), and never by
+ * getting around a block: none of these archives documents OAI-PMH, IIIF or
+ * a data dump, and none has an identifier property on Wikidata. None of them
+ * is a Europeana provider, but Europeana carries three other media art
+ * archives (Ars Electronica, transmediale, the Inter Media Art Institute):
+ * searched with --europeana, below. The Archive of Digital Art, Media Art
+ * Xploration and Rhizome's own site get a link to search them yourself
+ * (CLOSED, below).
  */
 export const MIMA = 'http://mattersinmediaart.org'
 const MIMA_PAGES = ['acquiring-time-based-media-art', 'assessing-time-based-media-art', 'lending-time-based-media', 'sustaining-your-collection', 'faq', 'external-resources']
@@ -946,6 +960,180 @@ export async function searchArtbase(q: string, n: number): Promise<Item[]> {
     })
 }
 
+/* ---------- the creative arts: the media art archives in Europeana ---------- */
+
+/**
+ * Europeana (europeana.eu) gathers the records of Europe's archives and
+ * museums, and offers them to scripts: its Search and Record APIs, free with
+ * a key of your own. Every record's metadata is CC0 (Europeana's terms); the
+ * picture or media each record points to has its own licence, kept on the
+ * item. Its personal keys are confidential and one per program, so the engine
+ * carries none: you request yours (papers keys) and it stays on your Mac.
+ *
+ * Searched here: only the media art archives among its providers, checked on
+ * 3 December 2026: Ars Electronica (its archive: 10,620 records, photographs
+ * of works, the artists in the title), transmediale (92) and the Inter Media
+ * Art Institute, Düsseldorf (1,017: video art). The Digital Art and Culture
+ * Archive Düsseldorf, despite its name, holds decorative arts, so it is left
+ * out. Each item links to its record's page at the archive (Europeana's
+ * edmIsShownAt), and is confirmed in Europeana's Record API.
+ */
+export const EUROPEANA_API = 'https://api.europeana.eu/record/v2'
+export const EUROPEANA_PROVIDERS = ['Ars Electronica', 'Transmediale festival', 'The Inter Media Art Institute']
+export const EUROPEANA_TERMS = 'Europeana: metadata CC0; each picture or media as its record states (europeana.eu/rights)'
+
+interface EuropeanaRecord {
+  id: string
+  guid?: string
+  title?: string[]
+  dcTitleLangAware?: Record<string, string[]>
+  dcDescription?: string[]
+  dcDescriptionLangAware?: Record<string, string[]>
+  dcCreator?: string[]
+  dcContributor?: string[]
+  edmAgentLabel?: { def: string }[]
+  year?: string[]
+  edmTimespan?: string[]
+  edmIsShownAt?: string[]
+  rights?: string[]
+  dataProvider?: string[]
+  dcTypeLangAware?: Record<string, string[]>
+}
+
+/** A rights statement's address, as words: http://creativecommons.org/licenses/by-nc/4.0/ → CC BY-NC 4.0. */
+export function rightsWords(url: string | undefined) {
+  if (!url) return 'none stated'
+  const cc = /creativecommons\.org\/licenses\/([a-z-]+)\/([\d.]+)/i.exec(url)
+  if (cc) return `CC ${cc[1].toUpperCase()} ${cc[2]}`
+  if (/publicdomain\/zero/i.test(url)) return 'CC0'
+  if (/publicdomain\/mark/i.test(url)) return 'Public Domain Mark'
+  const rs = /rightsstatements\.org\/vocab\/([A-Za-z-]+)\//.exec(url)?.[1]
+  const RS: Record<string, string> = { InC: 'In Copyright', 'InC-EDU': 'In Copyright, educational use permitted', 'InC-NC': 'In Copyright, non-commercial use permitted', NoC: 'No Copyright', 'NoC-NC': 'No Copyright, non-commercial use only', CNE: 'Copyright Not Evaluated', UND: 'Copyright Undetermined' }
+  return rs ? (RS[rs] ?? rs) : url
+}
+
+const isAddress = (s: string) => /^https?:\/\//.test(s)
+const langPick = (x: Record<string, string[]> | undefined) => (x ? (x.en ?? x.def ?? Object.values(x)[0]) : undefined)
+
+/**
+ * A record, as an item. The artists, in the record's order of trust: its
+ * creators as written; its contributors (Ars Electronica's prize records name
+ * the artists there); the names Europeana gives a creator recorded as an
+ * address (the Inter Media Art Institute's); and last, Ars Electronica's
+ * titles, "Work / Name (AT), Name (DE)".
+ */
+function fromEuropeana(r: EuropeanaRecord, q: string, h: Hit): Item | null {
+  let title = plain(langPick(r.dcTitleLangAware)?.[0] ?? r.title?.[0] ?? '')
+  if (!title) return null
+  const provider = r.dataProvider?.[0] ?? 'Europeana'
+  const named = (xs: string[] | undefined) => [...new Set((xs ?? []).filter((c) => c && !isAddress(c)).map((c) => c.replace(/^[^:]{1,30}:\s*/, '').trim()))]
+  let authors = named(r.dcCreator)
+  if (!authors.length) authors = named(r.dcContributor)
+  if (!authors.length && r.dcCreator?.some(isAddress)) authors = named((r.edmAgentLabel ?? []).map((a) => a.def)).slice(0, 1)
+  // Ars Electronica: "Marble Maze / Fox-Assembly (DE), Tobias Fox (DE)"; only when the part after the slash is names, each with a country, and the part before is a title alone (not "Work Name (CN) / Work Name (CN)", two works in one picture)
+  const credit = /^(.*\S)\s+\/\s+((?:[^,()]+\([A-Z]{2}(?:\/[A-Z]{2})*\)(?:,\s*|\s+and\s+|$))+)$/.exec(title)
+  if (credit && !/\([A-Z]{2}\)\s*$/.test(credit[1])) {
+    title = credit[1]
+    if (!authors.length) authors = [...credit[2].matchAll(/([^,()]+?)\s*\([A-Z]{2}(?:\/[A-Z]{2})*\)/g)].map((m) => m[1].replace(/^\s*and\s+/, '').replace(/^[^:]+:\s*/, '').trim())
+  }
+  // its year, or the date Ars Electronica gives the record (#2023-07-21)
+  const year = Number(r.year?.[0]) || Number(r.edmTimespan?.map((t) => /^#(\d{4})/.exec(t)?.[1]).find(Boolean)) || undefined
+  const about = plain(langPick(r.dcDescriptionLangAware)?.[0] ?? r.dcDescription?.[0] ?? '')
+  const licence = `the record CC0 (Europeana); its picture or media ${rightsWords(r.rights?.[0])}`
+  const record = `${provider}${authors.length ? `: ${authors.join(', ')}` : ''}${year ? `, ${year}` : ''}`
+  return item({
+    title,
+    abstract: [about, `record: ${record}; Europeana ${r.id}`].filter(Boolean).join('\n'),
+    authors,
+    year,
+    venue: provider,
+    url: r.edmIsShownAt?.[0] ?? `https://www.europeana.eu/item${r.id}`,
+    europeana: r.id,
+    type: langPick(r.dcTypeLangAware)?.[0],
+    licence,
+    kind: 'artwork',
+    sources: ['europeana'],
+    found: [`europeana: ${q}`],
+    labels: ['Europeana: Art'],
+    ...(about && { quotes: [{ text: about.slice(0, 300), where: `its record's description, ${provider} through Europeana: https://www.europeana.eu/item${r.id}` }] }),
+    hits: [h],
+  })
+}
+
+/**
+ * The media art archives' records in Europeana with the search's words: all
+ * of them first, and when that finds nothing, any of them. Europeana ranks
+ * them. A work photographed several times is one item (its first record).
+ */
+export async function searchEuropeana(q: string, n: number, key: string | undefined): Promise<Item[]> {
+  if (!key) throw new Error('needs your own free Europeana key (papers keys)')
+  const words = [...new Set(q.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)))]
+  if (!words.length) return []
+  const providers = EUROPEANA_PROVIDERS.map((p) => `"${p}"`).join(' OR ')
+  for (const join of [' AND ', ' OR ']) {
+    const url = `${EUROPEANA_API}/search.json?wskey=${encodeURIComponent(key)}&query=${encodeURIComponent(words.join(join))}&qf=${encodeURIComponent(`DATA_PROVIDER:(${providers})`)}&rows=${Math.min(100, n * 3)}&profile=rich`
+    await paced('api.europeana.eu', 300)
+    const res = await get(url)
+    if (res.status === 401 || res.status === 403) throw new Error(`Europeana refused the key (${res.status}); check it with papers keys`)
+    if (!res.ok) throw new Error(`Europeana answered ${res.status}`)
+    const d = (await res.json()) as { items?: EuropeanaRecord[] }
+    if (!d.items?.length && join === ' AND ' && words.length > 1) continue
+    const h = hit('europeana', q, url)
+    const seen = new Set<string>()
+    return (d.items ?? [])
+      .map((r) => fromEuropeana(r, q, h))
+      .filter((x): x is Item => !!x && !seen.has(`${x.venue}|${normTitle(x.title)}`) && !!seen.add(`${x.venue}|${normTitle(x.title)}`))
+      .slice(0, n)
+  }
+  return []
+}
+
+/* ---------- archives closed to scripts: search them yourself ---------- */
+
+/**
+ * Archives the engine never fetches from, not even to check a link, because
+ * they refuse scripts or their terms forbid them (checked 3 December 2026).
+ * Where an archive has real research value and a search a person can open,
+ * the reading list gives a link for each of the engine's searches; you open
+ * it in your browser, and add what you find with papers add --url.
+ *
+ * The Archive of Digital Art's own search address can't be read by a script
+ * (its robots.txt forbids every robot), so its link is a web search of its
+ * pages (DuckDuckGo, which keeps no record of you). The same for Rhizome's own
+ * site (rhizome.org: its writing, since 1996), which answers scripts with a
+ * Cloudflare check. Media Art Xploration runs WordPress, whose search is ?s=.
+ * Not given a link: the Thoma Foundation (its terms forbid linking to any
+ * page but its home page without written consent), Radiance (any use needs a
+ * written agreement; it has no search page), the AURORA ARchive (it didn't
+ * answer), ArtStation (a commercial portfolio site, not an archive) and CIFRA
+ * (a streaming platform and marketplace for digital art, with accounts).
+ */
+export interface ClosedArchive {
+  name: string
+  host: RegExp
+  why: string
+  /** what the link is: its own search, or a web search of its pages */
+  how?: string
+  search?: (q: string) => string
+}
+const webSearch = (site: string) => (q: string) => `https://duckduckgo.com/?q=${encodeURIComponent(`site:${site} ${q}`)}`
+export const CLOSED: ClosedArchive[] = [
+  { name: 'the Archive of Digital Art (ADA)', host: /(^|\.)digitalartarchive\.at$/, why: 'its robots.txt forbids every robot', how: 'a web search of its pages', search: webSearch('digitalartarchive.at') },
+  { name: 'Media Art Xploration', host: /(^|\.)mediaartexploration\.org$/, why: 'its terms forbid any robot', how: 'its own search', search: (q) => `https://mediaartexploration.org/?s=${encodeURIComponent(q)}` },
+  { name: "Rhizome's own site (its writing since 1996)", host: /^(www\.)?rhizome\.org$/, why: 'it answers scripts with a Cloudflare check', how: 'a web search of its pages', search: webSearch('rhizome.org') },
+  { name: 'ArtStation', host: /(^|\.)artstation\.com$/, why: 'it refuses scripts (403)' },
+  { name: 'CIFRA', host: /(^|\.)cifra\.com$/, why: 'it answers scripts with a bot challenge' },
+]
+/** The closed archive an address is at, if it is at one: its link is never fetched. */
+export function closedTo(url: string): ClosedArchive | undefined {
+  try {
+    const host = new URL(url).host
+    return CLOSED.find((a) => a.host.test(host))
+  } catch {
+    return undefined
+  }
+}
+
 /* ---------- US patents, by number ---------- */
 
 /**
@@ -1031,6 +1219,11 @@ export async function resolveSeeds(given: string[], keys: Keys = {}): Promise<{ 
       seeds.push({ given: g, item: fromOpenAlex(w, 'seed') })
       continue
     }
+    const closed = /^https?:\/\//.test(g) ? closedTo(g) : undefined
+    if (closed) {
+      seeds.push({ given: g, item: null, problem: `${closed.name} refuses scripts (${closed.why}): add it with papers add --url instead` })
+      continue
+    }
     if (/^https?:\/\//.test(g)) {
       const p = await pageSeed(g)
       seeds.push(p ? { given: g, item: p } : { given: g, item: null, problem: "couldn't read that page" })
@@ -1049,12 +1242,13 @@ export async function followCitations(works: OaWork[], n: number, keys: Keys = {
 /**
  * The sources besides scholarship, each its own flag on papers search, each
  * searched with the same searches: the archive's catalogue and full text, the
- * newspapers, media art (Matters in Media Art), Rhizome's ArtBase, and then
+ * newspapers, media art (Matters in Media Art), Rhizome's ArtBase, the media
+ * art archives in Europeana (with your key), and then
  * US patents, whose numbers are read from what the
  * archive and the newspapers found (and from --patent).
  */
-export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase'
-export async function searchMore(more: More[], queries: string[], per: number, opts: { patents?: string[]; say: (s: string) => void; stopped?: () => boolean; log: Searched[] }): Promise<Item[]> {
+export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase' | 'europeana'
+export async function searchMore(more: More[], queries: string[], per: number, opts: { patents?: string[]; keys?: Keys; say: (s: string) => void; stopped?: () => boolean; log: Searched[] }): Promise<Item[]> {
   const found: Item[] = []
   const run = async (source: string, search: string, job: () => Promise<Item[]>) => {
     if (opts.stopped?.()) throw new Error('stopped')
@@ -1090,6 +1284,7 @@ export async function searchMore(more: More[], queries: string[], per: number, o
   if (more.includes('newspapers')) await each('newspapers', (q) => searchNewspapers(q, Math.min(per, 20)))
   if (more.includes('media-art')) await each('media art', (q) => searchMediaArt(q, per))
   if (more.includes('artbase')) await each('rhizome artbase', (q) => searchArtbase(q, per))
+  if (more.includes('europeana')) await each('europeana', (q) => searchEuropeana(q, per, opts.keys?.europeana))
   if (more.includes('patents')) {
     // the numbers: given, and read from the archive's and newspapers' passages
     const from = new Map<string, string>()
@@ -1359,7 +1554,7 @@ export function bibtex(items: Item[], checked: Record<string, string> = {}) {
       const container = kind === 'article' ? 'journal' : kind === 'incollection' || kind === 'inproceedings' ? 'booktitle' : kind === 'book' || kind === 'phdthesis' || kind === 'techreport' || kind === 'patent' ? 'note' : 'howpublished'
       const notes = [
         kind === 'patent' ? x.venue : undefined,
-        x.kind === 'artwork' ? `artwork, Rhizome ArtBase ${x.artbase}` : undefined,
+        x.artbase ? `artwork, Rhizome ArtBase ${x.artbase}` : x.europeana ? `artwork record, ${x.venue} through Europeana: https://www.europeana.eu/item${x.europeana}` : x.kind === 'artwork' ? 'artwork' : undefined,
         preprintOnly && x.doi ? 'arXiv preprint; published version at its DOI' : undefined,
         x.licence ? `licence: ${x.licence}` : undefined,
       ].filter(Boolean)
@@ -1390,11 +1585,16 @@ export function bibtex(items: Item[], checked: Record<string, string> = {}) {
 
 /**
  * A second check for a link that refused a script (a publisher's 403, the
- * Library of Congress, the ArtBase's Cloudflare check): the item asked for in
+ * Library of Congress, the ArtBase's Cloudflare check, an archive's page in
+ * Europeana): the item asked for in
  * its source's own registry. Returns what was found, in words, or nothing.
  */
-export async function checkElsewhere(x: Item): Promise<string | undefined> {
+export async function checkElsewhere(x: Item, keys: Keys = {}): Promise<string | undefined> {
   try {
+    if (x.europeana && keys.europeana) {
+      const res = await get(`${EUROPEANA_API}${x.europeana}.json?wskey=${encodeURIComponent(keys.europeana)}`, {}, true, 15_000)
+      if (res.ok) return `Europeana's Record API has its record ${x.europeana} (from ${x.venue})`
+    }
     if (x.doi) {
       const res = await get(`https://api.crossref.org/works/${encodeURIComponent(x.doi)}`, {}, true, 15_000)
       if (res.ok) return `the DOI ${x.doi} is registered: Crossref names it "${plain(((await res.json()) as { message?: { title?: string[] } }).message?.title?.[0] ?? '').slice(0, 80)}"`

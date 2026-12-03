@@ -1465,7 +1465,7 @@ a reading list with why each item is relevant, a BibTeX file, a library of every
 ### What it can't do
 `projects.research.limits`
 
-It reads abstracts, the archives' and newspapers' passages and the start of each patent; it reads a full text only when one is free to read or you add your own copy, and never through your library's proxy. US patents come in by number only: Google Patents forbids automated search. Searches are written in today's words, so old newspapers and gazettes are reached only where the words match. There is no official Substack search: a Substack or a blog comes in by its feed address (name.substack.com/feed). The creative arts are the thinnest: most media art archives refuse automated searches (the Archive of Digital Art, ArtStation, CIFRA) or their terms forbid them (the Thoma Foundation, Media Art Xploration), so Matters in Media Art and Rhizome's ArtBase are searched. An ArtBase artwork comes in by its record (title, artists, year, tags), not its description, which is only on its page.
+It reads abstracts, the archives' and newspapers' passages and the start of each patent; it reads a full text only when one is free to read or you add your own copy, and never through your library's proxy. US patents come in by number only: Google Patents forbids automated search. Searches are written in today's words, so old newspapers and gazettes are reached only where the words match. There is no official Substack search: a Substack or a blog comes in by its feed address (name.substack.com/feed). The creative arts are the thinnest: most media art archives refuse automated searches (the Archive of Digital Art, ArtStation, CIFRA) or their terms forbid them (the Thoma Foundation, Media Art Xploration), so Matters in Media Art, Rhizome's ArtBase and the media art archives in Europeana are searched. For the Archive of Digital Art, Media Art Xploration and Rhizome's own site, the reading list gives a link to each search, for you to open yourself; add what you find with papers add --url. An ArtBase artwork comes in by its record (title, artists, year, tags), not its description, which is only on its page.
 
 ### Step: search
 `projects.research.search`
@@ -2478,7 +2478,7 @@ Europeana
 ### Source: Europeana, about
 `projects.research.source.europeana.about`
 
-Europeana: books, newspapers and objects from European libraries and museums; needs a free key
+the creative arts: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), each record linked to its page at the archive; needs your own free key (papers keys)
 
 ### Source: feeds
 `projects.research.source.feeds`

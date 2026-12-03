@@ -17,6 +17,8 @@ import {
   checkLink,
   checkedClaims,
   checkElsewhere,
+  CLOSED,
+  closedTo,
   cosine,
   dedupe,
   embedQuery,
@@ -60,10 +62,11 @@ import {
  * the searches, screens and summarises, and never supplies a citation. The
  * student's keep/skip decisions become a dataset for training a point of view.
  *
- *   papers search <name> --topic "…" --seed <doi|arXiv id|url> … [--feed <url>] [--archive] [--newspapers] [--media-art] [--artbase] [--patents us] [--fields a,b]   → library.jsonl, searches.jsonl
+ *   papers search <name> --topic "…" --seed <doi|arXiv id|url> … [--feed <url>] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us] [--fields a,b]   → library.jsonl, searches.jsonl
  *   papers screen <name> [--embed <model>] [--as second]   similarity to the seeds, then the model: keep or skip, and why
  *   papers decide <name> <key> keep|skip [--reason "…"]   the student's own decision, over the model's
  *   papers add <name> uploads/<file>.pdf    your own copy, read in full
+ *   papers add <name> --url <address> --title "…" [--by "…"] [--year …] [--text "…" | uploads/<file>.txt]   an item you found yourself; nothing is fetched
  *   papers summarise <name> [--full-text]   kept items free to read: claims, each with its quote and where it is
  *   papers list <name> [--proxy <prefix>] [--bridges-first]   reading-list.md, references.bib, searches.md; every link checked
  *   papers check <name>                     the model's screen (and a second's) against the student's decisions
@@ -101,7 +104,7 @@ const KEY_NAMES: Record<keyof Keys, string> = {
   semanticScholar: 'Semantic Scholar: semanticscholar.org/product/api (fewer "busy" answers)',
   epoKey: 'EPO Open Patent Services, consumer key: developers.epo.org (not used yet)',
   epoSecret: 'EPO Open Patent Services, consumer secret (not used yet)',
-  europeana: 'Europeana: pro.europeana.eu/page/get-api (not used yet)',
+  europeana: 'Europeana: pro.europeana.eu/page/get-api (the media art archives it carries: papers search --europeana)',
 }
 
 async function loadKeys(): Promise<Keys> {
@@ -110,6 +113,7 @@ async function loadKeys(): Promise<Keys> {
     ...file,
     ...(process.env.OPENALEX_API_KEY && { openalex: process.env.OPENALEX_API_KEY }),
     ...(process.env.SEMANTIC_SCHOLAR_API_KEY && { semanticScholar: process.env.SEMANTIC_SCHOLAR_API_KEY }),
+    ...(process.env.EUROPEANA_API_KEY && { europeana: process.env.EUROPEANA_API_KEY }),
   }
 }
 
@@ -207,7 +211,7 @@ const recordLine = async (name: string, line: string) => {
 
 /* ---------- search ---------- */
 
-const MORE: More[] = ['archive', 'newspapers', 'media-art', 'artbase', 'patents']
+const MORE: More[] = ['archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents']
 
 async function searchCommand(name: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
   const old = await readJson<ResearchManifest>(dir(name, 'manifest.json'))
@@ -229,10 +233,10 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
   if (!topic.trim() || (!old && seeds.length < 2) || seeds.length > 5 || badField || (patentsAsked !== undefined && patentsAsked !== 'us') || (f.opts.patent ?? []).some((p) => !patentNumber(p))) {
     if (badField) print(`papers search: ${badField} isn't a field; the fields are ${FIELDS.join(', ')}`)
     if (patentsAsked !== undefined && patentsAsked !== 'us') print('papers search: --patents us is the one there is; EPO (British, German and other patents) needs a key and is not built yet')
-    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--media-art] [--artbase] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
+    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
     print('  a seed is a paper or article you already know is relevant: a DOI (10.1145/…), an arXiv id (2504.07879), or its web address')
     print('  a feed is a Substack or a blog by its feed address: name.substack.com/feed')
-    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --patents us: US patents by number, read from what those find, and any --patent US661619")
+    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --europeana: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), with your own free key (papers keys) · --patents us: US patents by number, read from what those find, and any --patent US661619")
     return false
   }
   if (patentsAsked !== undefined) more.includes('patents') || more.push('patents')
@@ -309,7 +313,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
     } catch (err) {
       print(`  citations: ${(err as Error).message}`)
     }
-    if (more.length) found.push(...(await searchMore(more, queries, per, { patents, say: print, stopped: () => signal.aborted, log })))
+    if (more.length) found.push(...(await searchMore(more, queries, per, { patents, keys, say: print, stopped: () => signal.aborted, log })))
 
     // remove duplicates (DOI, arXiv id, patent number, or the title once normalised), the seeds themselves, and what the library has seen
     const seedKeys = new Set(known.map((k) => k.key))
@@ -334,7 +338,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
       name,
       kind: 'research',
       created: old?.created ?? now(),
-      license: 'metadata: OpenAlex CC0, Crossref, arXiv, Semantic Scholar terms; Internet Archive and Library of Congress items as each states; Matters in Media Art CC BY 4.0; Rhizome ArtBase records, each artwork copyrighted to its artists unless it states a licence; patent texts are public; abstracts and passages belong to their authors and publishers',
+      license: 'metadata: OpenAlex CC0, Crossref, arXiv, Semantic Scholar terms; Internet Archive and Library of Congress items as each states; Matters in Media Art CC BY 4.0; Rhizome ArtBase records, each artwork copyrighted to its artists unless it states a licence; Europeana records CC0, each picture or media as its record states; patent texts are public; abstracts and passages belong to their authors and publishers',
       inputs: [...seeds, ...feeds],
       command: [...(old?.command ?? []), line],
       topic,
@@ -350,6 +354,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
     await writeJson(dir(name, 'manifest.json'), m)
     print(`  ◂ workspace/research/${name}/library.jsonl, searches.jsonl · next: papers screen ${name}`)
     if (failed.size) print(`  (${[...failed].join(', ')} answered with an error this time; the other sources were searched)`)
+    if (more.some((x) => x === 'media-art' || x === 'artbase' || x === 'europeana')) print(`  ${CLOSED.filter((a) => a.search).map((a) => a.name).join(', ')} refuse scripts: papers list gives a link to search each yourself`)
     return true
   })
 }
@@ -497,8 +502,9 @@ const DOI_IN = /\b(10\.\d{4,9}\/[^\s"<>,;]+[^\s"<>,;.)\]])/
 async function addCommand(name: string, file: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
   const m = await readJson<ResearchManifest>(dir(name, 'manifest.json'))
   if (!m) return print(`papers: no research called ${name}; papers search ${name} first`), false
+  if (f.one('url') !== undefined) return addEntry(name, m, file, f, line)
   const rel = file.replace(/^workspace\//, '')
-  if (!/^uploads\/[^/]+\.pdf$/i.test(rel)) return print('usage: papers add <name> uploads/<file>.pdf [--title "…"]   (drop the PDF on the Files tab first: it goes to workspace/uploads)'), false
+  if (!/^uploads\/[^/]+\.pdf$/i.test(rel)) return print('usage: papers add <name> uploads/<file>.pdf [--title "…"]   (drop the PDF on the Files tab first: it goes to workspace/uploads), or papers add <name> --url <address> --title "…" for an item you found yourself'), false
   const abs = ws(rel)
   if (!(await fs.stat(abs).catch(() => null))) return print(`papers add: workspace/${rel} isn't there`), false
   return stoppable(async () => {
@@ -541,6 +547,62 @@ async function addCommand(name: string, file: string, f: ReturnType<typeof flags
     print(`  papers screen ${name} reads it with the rest; papers summarise ${name} --full-text reads every page`)
     return true
   })
+}
+
+/**
+ * An item you found yourself, often in an archive that refuses scripts:
+ * its address, its title and what you know of it, as you give them. Nothing
+ * is fetched, now or when the list's links are checked, if the address is at
+ * a closed archive. Its text (--text, or a .txt or .md file you saved to
+ * uploads: the citation, or the page's words) is what the screener and any
+ * summary read.
+ */
+async function addEntry(name: string, m: ResearchManifest, file: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
+  const url = f.one('url') ?? ''
+  const title = (f.one('title') ?? '').trim()
+  const yearGiven = f.one('year')
+  const usage = 'usage: papers add <name> --url <its address> --title "…" [--by "Name; Name"] [--year 1999] [--in "<archive>"] [--artwork] [--text "<its citation or words from its page>" | uploads/<file>.txt]'
+  if (!/^https?:\/\/\S+$/.test(url) || !title || (yearGiven !== undefined && !/^\d{4}$/.test(yearGiven))) return print(usage), false
+  let text = (f.one('text') ?? '').trim()
+  let from = 'the text you gave (--text)'
+  if (file) {
+    const rel = file.replace(/^workspace\//, '')
+    if (!/^uploads\/[^/]+\.(txt|md)$/i.test(rel)) return print(`${usage}\n  a file is a .txt or .md you saved to workspace/uploads (the Files tab)`), false
+    const got = await fs.readFile(ws(rel), 'utf8').catch(() => null)
+    if (got === null) return print(`papers add: workspace/${rel} isn't there`), false
+    text = [text, got.trim()].filter(Boolean).join('\n\n')
+    from = `the text you saved: workspace/${rel}`
+  }
+  const closed = closedTo(url)
+  const art = 'artwork' in f.opts || !!closed
+  const x: Item = {
+    key: `u:${url}`,
+    title,
+    abstract: plain(text).slice(0, 4000),
+    authors: (f.one('by') ?? '').split(/;|\s+and\s+/).map((a) => a.trim()).filter(Boolean),
+    year: yearGiven ? Number(yearGiven) : undefined,
+    venue: f.one('in') ?? closed?.name.replace(/^the /, 'The '),
+    url,
+    kind: 'artwork' in f.opts ? 'artwork' : 'article',
+    sources: ['your entry'],
+    found: [`your entry: ${url}`],
+    hits: [{ source: closed ? closed.name : new URL(url).host, search: 'yours, by hand (papers add --url)', address: url, at: now() }],
+    ...(text && { quotes: [{ text: plain(text).slice(0, 300), where: `${from}, for ${url}` }] }),
+    ...(art && { labels: ['your entry: Art'], fields: fieldsOf(['your entry: Art']) }),
+  }
+  if (text) {
+    await fs.mkdir(dir(name, 'texts'), { recursive: true })
+    await writeJson(dir(name, 'texts', `${safe(x.key)}.json`), { from: `${from}, for ${url}`, pages: [text] })
+  }
+  const library = await readLibrary(name)
+  const had = library.find((y) => y.key === x.key || y.url === url)
+  if (had) merge(had, x)
+  else library.push({ ...x, first: now(), run: m.runs.length })
+  await writeLibrary(name, library)
+  await recordLine(name, line)
+  print(`  ◂ ${had ? 'joined to the item the library had' : 'added to the library'}: ${title.slice(0, 80)} · its key: ${x.key}`)
+  print(`  ${closed ? `${closed.name} refuses scripts, so its link is never checked: the reading list says so` : 'nothing was fetched; papers list checks its link with the rest'}${text ? '' : ' · no text given: the screener reads its title alone (add --text with its citation or words from its page)'}`)
+  return true
 }
 
 /* ---------- summaries ---------- */
@@ -676,10 +738,13 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
   const last = m.runs.length
   const day = now().slice(0, 10)
   const searches = await readSearches(name)
+  const keys = await loadKeys()
   return stoppable(async () => {
-    // every link checked, now, from outside Variable Machine's own pages
-    print(`  checking ${kept.length} link${kept.length === 1 ? '' : 's'}…`)
-    const todo = kept.filter((x) => /^https?:/.test(x.url))
+    // every link checked, now, from outside Variable Machine's own pages; never one at an archive that refuses scripts
+    const todo = kept.filter((x) => /^https?:/.test(x.url) && !closedTo(x.url))
+    const unchecked = kept.filter((x) => closedTo(x.url))
+    for (const x of unchecked) delete screen[x.key].link
+    print(`  checking ${todo.length} link${todo.length === 1 ? '' : 's'}…${unchecked.length ? ` (${unchecked.length} at archives that refuse scripts: not checked)` : ''}`)
     // six at a time, except the Library of Congress's pages, one at a time at its pace
     const loc = todo.filter((x) => /loc\.gov\//.test(x.url))
     for (const x of loc) screen[x.key].link = { url: x.url, status: await checkLink(x.url), at: now() }
@@ -694,7 +759,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
     const refused = todo.filter((x) => !(screen[x.key].link!.status >= 200 && screen[x.key].link!.status < 400))
     if (refused.length) print(`  ${refused.length} refused a script; asking each one's source for it…`)
     for (const x of refused) {
-      const via = await checkElsewhere(x)
+      const via = await checkElsewhere(x, keys)
       if (via) screen[x.key].link!.via = via
     }
     const broken = refused.filter((x) => !screen[x.key].link!.via)
@@ -723,7 +788,8 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
         const overrode = d.student && d.student.decision !== d.screen?.decision
         const why = d.student?.reason ?? (overrode ? `kept by you (the screen said ${d.screen?.decision ?? 'nothing'}${d.screen?.reason ? `: ${d.screen.reason}` : ''})` : `${d.screen?.reason ?? ''}${d.student ? ' (you agreed)' : ''}`)
         const first = x.hits?.[0]
-        const link = d.link ? ` (link checked ${d.link.at.slice(0, 10)}: ${d.link.via ? `the page answered a script ${d.link.status}, but ${d.link.via}; open it in your browser` : linkWords(d.link.status)})` : x.local && !/^https?:/.test(x.url) ? ' (your own copy: no link outside Variable Machine; add its DOI to make one)' : ''
+        const closed = closedTo(x.url)
+        const link = closed ? ` (not checked: ${closed.name} refuses scripts, as ${closed.why}; open it in your browser)` : d.link ? ` (link checked ${d.link.at.slice(0, 10)}: ${d.link.via ? `the page answered a script ${d.link.status}, but ${d.link.via}; open it in your browser` : linkWords(d.link.status)})` : x.local && !/^https?:/.test(x.url) ? ' (your own copy: no link outside Variable Machine; add its DOI to make one)' : ''
         return [
           `## ${isBridge(x) ? '⇄ ' : ''}${x.title}${x.run === last && last > 1 ? ' (new)' : ''}`,
           '',
@@ -731,7 +797,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
           '',
           `- **Why:** ${why}`,
           `- **Decided by:** ${decidedBy(d)}`,
-          `- **Where:** ${x.url}${link}${x.kind === 'artwork' ? ' · its page is free to view' : x.oa && x.oa !== x.url ? ` · free to read: ${x.oa}` : x.oa ? ' · free to read' : ' · the full text may be paywalled'}${x.licence ? ` · licence: ${x.licence}` : ''}${proxy && !x.oa && /^https?:/.test(x.url) ? ` · through your library: ${proxy}${x.url}` : ''}`,
+          `- **Where:** ${x.url}${link}${x.kind === 'artwork' && !x.sources.includes('your entry') ? ' · its page is free to view' : x.oa && x.oa !== x.url ? ` · free to read: ${x.oa}` : x.oa ? ' · free to read' : ' · the full text may be paywalled'}${x.licence ? ` · licence: ${x.licence}` : ''}${x.europeana ? ` · Europeana's record: https://www.europeana.eu/item${x.europeana}` : ''}${proxy && !x.oa && /^https?:/.test(x.url) ? ` · through your library: ${proxy}${x.url}` : ''}`,
           `- **Found:** in ${x.sources.join(', ')}${first ? `; by the search "${first.search}" in ${first.source}, ${first.at.slice(0, 10)}: ${first.address}` : `; ${x.found.slice(0, 2).join('; ')}`}${(x.hits?.length ?? 0) > 1 ? ` (and ${x.hits!.length - 1} more search${x.hits!.length === 2 ? '' : 'es'}: searches.md)` : ''}${x.cited ? ` · cited ${x.cited} times` : ''}`,
           ...(x.labels?.length ? [`- **Fields:** ${x.fields?.length ? x.fields.join(', ') : 'none of the three'}${isBridge(x) ? ' (a bridge)' : ''}, from ${x.labels.slice(0, 4).join('; ')}`] : []),
           ...(x.quotes?.length ? ['- **In its own words:**', ...x.quotes.slice(0, 2).map((q) => `  > “${q.text.slice(0, 300)}${q.text.length > 300 ? '…' : ''}” (${q.where})`)] : []),
@@ -739,6 +805,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
           '',
         ]
       }),
+      ...searchYourself(name, m.queries ?? []),
     ].join('\n')
     await fs.writeFile(dir(name, 'reading-list.md'), md)
     await fs.writeFile(dir(name, 'references.bib'), bibtex(kept, Object.fromEntries(kept.flatMap((x) => (screen[x.key].link ? [[x.key, screen[x.key].link!.at]] : [])))) + '\n')
@@ -763,6 +830,21 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
     print(`  ◂ workspace/research/${name}/reading-list.md, references.bib and searches.md: ${kept.length} kept${bridgesFirst ? `, ${kept.filter(isBridge).length} bridges first` : ''}`)
     return true
   })
+}
+
+/** The reading list's last part: for each archive that refuses scripts but has a search a person can open, a link for each of this research's searches. */
+function searchYourself(name: string, queries: string[]): string[] {
+  const open = CLOSED.filter((a) => a.search)
+  if (!queries.length || !open.length) return []
+  const link = (q: string, url: string) => `[${q.replace(/[[\]]/g, '')}](${url})`
+  return [
+    '## Search it yourself',
+    '',
+    `These archives refuse scripts, so Variable Machine fetches nothing from them. Each link is one of this research's searches, for you to open in your browser. Add what you find with papers add ${name} --url <its address> --title "…" --text "<its citation, or words from its page>".`,
+    '',
+    ...open.map((a) => `- **${a.name}** (${a.why}), ${a.how}: ${queries.slice(0, 8).map((q) => link(q, a.search!(q))).join(' · ')}`),
+    '',
+  ]
 }
 
 /* ---------- the model's screen (and a second's) against the student's decisions ---------- */
@@ -962,10 +1044,10 @@ export async function papersCommand(args: string[], line: string): Promise<boole
   const name = f.pos[0] ?? ''
   if (sub === 'keys') return keysCommand()
   const allowed: Record<string, string[]> = {
-    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'media-art', 'artbase', 'patents', 'patent', 'fields'],
+    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents', 'patent', 'fields'],
     screen: ['model', 'top', 'again', 'embed', 'as'],
     decide: ['reason'],
-    add: ['title'],
+    add: ['title', 'url', 'by', 'year', 'in', 'text', 'artwork'],
     summarise: ['model', 'full-text', 'again'],
     list: ['proxy', 'bridges-first'],
     check: [],
@@ -973,10 +1055,11 @@ export async function papersCommand(args: string[], line: string): Promise<boole
     judge: [],
   }
   if (!sub || !(sub in allowed) || !NAME.test(name)) {
-    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--media-art] [--artbase] [--patents us] [--fields humanities,sciences,technology]   find items')
+    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us] [--fields humanities,sciences,technology]   find items')
     print('papers screen <name> [--top 40] [--embed <model>] [--as second --model <model>]   compare with the seeds, then the model: keep or skip, and why')
     print('papers decide <name> <key> keep|skip|undo [--reason "…"]   your decision, over the model\'s')
     print('papers add <name> uploads/<file>.pdf      your own copy, read in full')
+    print('papers add <name> --url <address> --title "…" [--by "…"] [--year …] [--text "…"]   an item you found yourself (an archive closed to scripts); nothing is fetched')
     print('papers summarise <name> [--full-text]    kept items free to read: claims, each quoting the text, with where')
     print('papers list <name> [--proxy <prefix>] [--bridges-first]   reading-list.md, references.bib, searches.md; every link checked')
     print('papers check <name>                      the model\'s screen (and a second\'s) against your decisions')
