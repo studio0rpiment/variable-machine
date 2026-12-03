@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latent Image</title>
+<meta name="description" content="Makes the latent image of what a person keeps: the picture a set of screenshots holds without any one of them showing it, measured, drawn and set beside media theory. On an Apple Silicon Mac.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<meta property="og:title" content="Latent Image">
+<meta property="og:description" content="The picture a set of pictures holds without any one of them showing it, made on your own Mac.">
+<meta property="og:image" content="https://variablemachine.orpiment.studio/latent-image/latent-image.png">
+</head>
+<body data-zip="latent-image">
+<section class="project-top">
+  <img src="/latent-image/latent-image.png" alt="Latent Image's page: the route from your photos, cropped, to a ready-made picture model, the latent image, a gallery and the room, with the steps numbered 1 to 10 and the first decision, which pictures, below.">
+</section>
+<main>
+  <h1>Latent Image</h1>
+  <p class="lead">Makes the latent image of what a person keeps: screenshots of their photo roll, or of their Instagram saved posts, stories and reels, cut down to the pictures in them. The latent image is the picture the set holds without any one of them showing it. Each picture is then measured against it: how near it is, and what it brings that the rest lack. Each result is set beside the media theory it is like: Benjamin, Barthes, Baudrillard and Lacan.</p>
+
+  <p><strong>Install <span class="version">v0.5.4</span>:</strong> open Terminal (cmd-space, type <em>Terminal</em>, press Return), paste this line and press Return. Install Ollama and Node first: <a href="#start">what you need</a>.</p>
+  <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s latent</code><button class="copy" type="button">copy</button></div>
+  <div class="actions">
+    <a class="button button--main" id="download" href="https://github.com/studio0rpiment/variable-machine/releases">Download <span class="version">v0.5.4</span> (zip<span class="size"></span>)</a>
+    <a class="button" href="/">Variable Machine</a>
+    <a class="button" href="https://github.com/studio0rpiment/variable-machine">The code on GitHub</a>
+  </div>
+  <p class="note">Free for teaching, study and personal use (<a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial</a>). It runs entirely on your own Mac: the pictures stay on it, and sets made from screenshots can't be zipped to share.</p>
+
+  <h2 id="start">Start here</h2>
+  <p><strong>You need:</strong> a Mac with Apple Silicon (M1 or later) and macOS 14 or later. Kandinsky 2.2, the model that draws the latent image, needs 16 GB of memory and 9 GB of disk. On a Mac with less memory, TAESD (10 MB) draws it smaller and softer.</p>
+  <ol class="steps">
+    <li><div>
+      <strong>Install two things</strong> <span class="muted">(once)</span>
+      <ul>
+        <li><strong>Ollama</strong>, which runs the language models: download it from <a href="https://ollama.com/download">ollama.com</a> and install it.</li>
+        <li><strong>Node 22 or newer</strong>, which runs the app: download the LTS installer from <a href="https://nodejs.org">nodejs.org</a> and open it.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <strong>Paste one line into Terminal</strong>
+      <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s latent</code><button class="copy" type="button">copy</button></div>
+      <p>It downloads Latent Image into a <code>latent-image</code> folder in your home folder, makes a <strong>Latent Image</strong> app in Applications, and opens it. The first time it installs the training tools (Python and MLX), which takes a few minutes. Then it opens <code>http://localhost:4822</code> in your browser. <a href="/install.sh">Read the install script</a>.</p>
+      <p><strong>Next time,</strong> open <strong>Latent Image</strong> like any other app. <strong>To stop it,</strong> close its Terminal window. <strong>To update it,</strong> paste the same line again: your sets stay as they are.</p>
+    </div></li>
+    <li><div>
+      <strong>Follow the steps</strong>
+      <p>The page is the route, drawn as a map, with the decisions under it. Each step shows the command it runs. To try it before using real screenshots, start with the example (a made-up photo roll) or a public-domain body of work.</p>
+    </div></li>
+  </ol>
+
+  <h2>The steps</h2>
+  <dl class="tabs">
+    <dt>model</dt><dd>Get the picture encoder and decoder: Kandinsky 2.2, or TAESD on a smaller Mac.</dd>
+    <dt>pictures</dt><dd>Upload 15 or more screenshots into a new image set: of a photo roll, or of saved posts, stories or reels. Or a public-domain body of work, to try it first.</dd>
+    <dt>crop</dt><dd>Cut each screenshot down to its picture, so the app's header, buttons and captions don't become part of the latent image.</dd>
+    <dt>texts</dt><dd>Bring in the media theory, read beside the latent image, not trained on: Wikipedia's articles on Benjamin, Barthes's <em>Camera Lucida</em>, Baudrillard and Lacan's mirror stage, Holmes on the stereograph (1859) and Plato's <em>Sophist</em>.</dd>
+    <dt>make</dt><dd>Make the latent image and the pixel average (and the axes, from 30 pictures), and check that the centre holds across halves of the set.</dd>
+    <dt>train</dt><dd>Train the decoder on the set, so the latent image is drawn in the set's own look (about 8 minutes for 15 pictures).</dd>
+    <dt>measure</dt><dd>Measure each picture against the latent image, or against another set: another month's, another person's.</dd>
+    <dt>room</dt><dd>An installation page: a visitor chooses pictures and sees their latent image, with passages from the texts beside it.</dd>
+  </dl>
+
+  <h2>What you end up with</h2>
+  <p>The latent image beside the pixel average, and its axes once there are 30 pictures; a decoder trained on the set's look; a gallery page with the media theory each part is like; a JSON file of every picture's distance and what it brings; and the room.</p>
+
+  <h2>What it can't do</h2>
+  <p>It is a mean and a few directions of spread, measured in a model's numbers: a picture made from copies, of no picture. The texts frame it and don't change it. The model learned from pictures on the web, so the latent image is drawn in that model's terms. It needs 12 pictures at the least, 30 before it draws axes and about 100 before they hold still. The theory is a likeness, not a finding: the statistics give a place to argue from. Saved posts were chosen from what the app's recommender offered, so that set is the person's and the app's together.</p>
+
+  <h2>Part of Variable Machine</h2>
+  <p>Latent Image is one project from <a href="/">Variable Machine</a>, on its own: the same walkthrough, with only what this project uses. It runs on its own port, so it can run beside Variable Machine, and keeps its own workspace. The other projects:</p>
+  <div class="projects">
+    <a href="/transversal-research-engine/"><strong>Transversal Research Engine</strong><span>searches the humanities, the sciences and technology together</span></a>
+    <a href="/dream-cards/"><strong>Dream Cards</strong><span>a dream installation: sixteen cards, a reading and drawings of each combination</span></a>
+  </div>
+
+  <h2>Removing it</h2>
+  <p>Drag the <code>latent-image</code> folder in your home folder, and the <strong>Latent Image</strong> app in Applications, to the Trash. Ollama and Node stay, for anything else that uses them.</p>
+
+  <footer>
+    <p>Latent Image, from Variable Machine, by <a href="https://orpiment.studio">Studio Orpiment</a> · Kevin Patton. Code: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a>; commercial use by license. Documents: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Kandinsky 2.2: Apache 2.0. TAESD: MIT.</p>
+  </footer>
+</main>
+<script src="/project.js"></script>
+</body>
+</html>

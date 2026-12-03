@@ -1,6 +1,6 @@
 /**
- * A project's own copy, to share: the research bot, the latent image or the
- * dream cards, without the rest of Variable Machine.
+ * A project's own copy, to share: the Transversal Research Engine (the research bot), the latent
+ * image or the dream cards, without the rest of Variable Machine.
  *
  *   npm run build:project -- latent          one project
  *   npm run build:project -- all             all three
@@ -44,13 +44,13 @@ interface Project {
 
 const PROJECTS: Record<string, Project> = {
   research: {
-    name: 'Research Bot',
-    folder: 'research-bot',
+    name: 'Transversal Research Engine',
+    folder: 'transversal-research-engine',
     walkthroughs: 'research',
     port: 4821,
     python: [],
     imageTools: false,
-    about: 'finds papers, archives, newspapers and patents on your topic, and trains a small model of your own to judge which are relevant; the judge can be packaged to use in another project',
+    about: 'searches the humanities (with the social sciences), the sciences and technology together for papers, archives, newspapers, patents and posts on your topic, and trains a small model of your own to judge which are relevant; the judge can be packaged to use in another project',
   },
   latent: {
     name: 'Latent Image',

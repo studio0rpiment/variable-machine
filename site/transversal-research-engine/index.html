@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transversal Research Engine</title>
+<meta name="description" content="Searches the humanities, the sciences and technology together, screened by a model you can overrule, and trains a small model of your own on what you keep. On an Apple Silicon Mac.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<meta property="og:title" content="Transversal Research Engine">
+<meta property="og:description" content="Searches the humanities, the sciences and technology together, on your own Mac.">
+<meta property="og:image" content="https://variablemachine.orpiment.studio/transversal-research-engine/transversal-research-engine.png">
+</head>
+<body data-zip="transversal-research-engine">
+<section class="project-top">
+  <img src="/transversal-research-engine/transversal-research-engine.png" alt="The Transversal Research Engine's page: the route from a topic through search, screening and your own decisions to a reading list and a point of view of your own, with the steps numbered and the decisions below.">
+</section>
+<main>
+  <h1>Transversal Research Engine</h1>
+  <p class="lead">The Transversal Research Engine searches the humanities (with the social sciences), the sciences and technology together for papers, archives, newspapers, patents and posts on a topic, and shows them side by side.</p>
+  <p>Search code finds every item; a language model only writes the searches, screens what comes back and summarises it, so it never supplies a citation. You keep or skip each item yourself, and your decisions can train a small model of your own: a point of view on what is relevant.</p>
+
+  <p><strong>Install <span class="version">v0.5.4</span>:</strong> open Terminal (cmd-space, type <em>Terminal</em>, press Return), paste this line and press Return. Install Ollama and Node first: <a href="#start">what you need</a>.</p>
+  <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s research</code><button class="copy" type="button">copy</button></div>
+  <div class="actions">
+    <a class="button button--main" id="download" href="https://github.com/studio0rpiment/variable-machine/releases">Download <span class="version">v0.5.4</span> (zip<span class="size"></span>)</a>
+    <a class="button" href="/">Variable Machine</a>
+    <a class="button" href="https://github.com/studio0rpiment/variable-machine">The code on GitHub</a>
+  </div>
+  <p class="note">Free for teaching, study and personal use (<a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial</a>). The models run on your own Mac; only the searches go out, to the sources you choose.</p>
+
+  <h2>How transversal research works</h2>
+  <p>It works with three fields: the humanities (with the social sciences), the sciences and technology.</p>
+  <dl class="tabs">
+    <dt>searches</dt><dd>A model writes searches for each field you choose, in that field's words, and each is sent to the sources chosen.</dd>
+    <dt>sources</dt><dd>OpenAlex and Crossref, for all three fields; Semantic Scholar and arXiv; the Internet Archive and the Library of Congress's historical newspapers; US patents, by number; Substack and blog feeds; Rhizome's ArtBase of net art; Matters in Media Art's guidelines; and, through Europeana, the media art archives of Ars Electronica, transmediale and the Inter Media Art Institute, with your own free key. Each record links to its page at the archive.</dd>
+    <dt>search it yourself</dt><dd>The Archive of Digital Art, Media Art Xploration and Rhizome's own site refuse scripts, so the engine fetches nothing from them. The reading list gives a link to each search there, and you add what you find by hand.</dd>
+    <dt>labels</dt><dd>Each item's field is read from its source's own label (an arXiv category, an OpenAlex domain), by a fixed table you can read. The model has no part in it.</dd>
+    <dt>screening</dt><dd>Each field gets its share of what is screened, so one field's results don't crowd out the others.</dd>
+    <dt>bridges</dt><dd>An item labelled with two fields is a bridge. The reading list can put the bridges first.</dd>
+  </dl>
+
+  <h2 id="start">Start here</h2>
+  <p><strong>You need:</strong> a Mac with Apple Silicon (M1 or later) and 16 GB of memory or more, and macOS 14 or later. The models for each role are downloaded through Ollama, a few GB in all.</p>
+  <ol class="steps">
+    <li><div>
+      <strong>Install two things</strong> <span class="muted">(once)</span>
+      <ul>
+        <li><strong>Ollama</strong>, which runs the models: download it from <a href="https://ollama.com/download">ollama.com</a> and install it.</li>
+        <li><strong>Node 22 or newer</strong>, which runs the app: download the LTS installer from <a href="https://nodejs.org">nodejs.org</a> and open it.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <strong>Paste one line into Terminal</strong>
+      <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s research</code><button class="copy" type="button">copy</button></div>
+      <p>It downloads the engine into a <code>transversal-research-engine</code> folder in your home folder, makes a <strong>Transversal Research Engine</strong> app in Applications, and opens it. The first time it installs the training tools (Python and MLX), which takes a few minutes. Then it opens <code>http://localhost:4821</code> in your browser. <a href="/install.sh">Read the install script</a>.</p>
+      <p><strong>Next time,</strong> open <strong>Transversal Research Engine</strong> like any other app. <strong>To stop it,</strong> close its Terminal window. <strong>To update it,</strong> paste the same line again: your research folders stay as they are.</p>
+    </div></li>
+    <li><div>
+      <strong>Follow the steps</strong>
+      <p>The page is the route, drawn as a map, with the decisions under it: which fields and sources it searches, which model reads for each role, and what you take away. Each step shows the command it runs.</p>
+    </div></li>
+  </ol>
+
+  <h2>The steps</h2>
+  <dl class="tabs">
+    <dt>models</dt><dd>Get a model for each role (writing searches, screening, summarising) and the ranker.</dd>
+    <dt>search</dt><dd>A topic and its seeds, sent to every source chosen.</dd>
+    <dt>screen</dt><dd>Rank what was found, then a model screens the closest: keep or skip, with a reason. A second screener can read the same items, to compare.</dd>
+    <dt>your copies</dt><dd>Add your own PDFs: each is read in full.</dd>
+    <dt>decide</dt><dd>Keep or skip each item yourself. Yours wins, and yours are what a point of view learns from. A class can pool its decisions.</dd>
+    <dt>summarise</dt><dd>Summarise what you kept: each claim quotes the text it rests on, and says where.</dd>
+    <dt>reading list</dt><dd>The reading list, with why each item is relevant, and a BibTeX file.</dd>
+    <dt>point of view</dt><dd>Turn your decisions into a training set, train a small model on it and on where you overrode the screener, export it into Ollama, and package it with research.js, which runs the whole loop in another project.</dd>
+  </dl>
+
+  <h2>What you end up with</h2>
+  <p>A reading list, with why each item is relevant and which fields it comes from; a BibTeX file; a library of everything seen, so a rerun shows only what's new; and, if you train one, a point of view: a small model trained on your own decisions.</p>
+
+  <h2>What it can't do</h2>
+  <p>It reaches a field only through the sources it searches, and the creative arts only through feeds, Rhizome's ArtBase (found by title, artists, year and tags, not by description), Matters in Media Art and the archives in Europeana. It fetches nothing from an archive that refuses scripts or whose terms forbid them, not even to check a link: those you search yourself. Europeana needs a key of your own; the engine carries none. The Thoma Foundation, Radiance, ArtStation and CIFRA aren't searched: their terms, or what they are, rule it out. An item's field is only as good as its source's label. It reads abstracts, the archives' and newspapers' passages and the start of each patent; it reads a full text only when one is free to read or you add your own copy, and never through your library's proxy. US patents come in by number only. Searches are written in today's words, so old newspapers are reached only where the words match. A Substack or blog comes in by its feed address.</p>
+
+  <h2>Part of Variable Machine</h2>
+  <p>The Transversal Research Engine is one project from <a href="/">Variable Machine</a> (its research bot), on its own: the same walkthrough, with only what this project uses. It runs on its own port, so it can run beside Variable Machine, and keeps its own workspace. The other projects:</p>
+  <div class="projects">
+    <a href="/latent-image/"><strong>Latent Image</strong><span>the picture a set of pictures holds without any one of them showing it</span></a>
+    <a href="/dream-cards/"><strong>Dream Cards</strong><span>a dream installation: sixteen cards, a reading and drawings of each combination</span></a>
+  </div>
+
+  <h2>Removing it</h2>
+  <p>Drag the <code>transversal-research-engine</code> folder in your home folder, and the <strong>Transversal Research Engine</strong> app in Applications, to the Trash. Ollama and Node stay, for anything else that uses them; <code>ollama rm</code> removes a model.</p>
+
+  <footer>
+    <p>Transversal Research Engine, from Variable Machine, by <a href="https://orpiment.studio">Studio Orpiment</a> · Kevin Patton. Code: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a>; commercial use by license. Documents: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Each item found keeps its source's own terms.</p>
+  </footer>
+</main>
+<script src="/project.js"></script>
+</body>
+</html>

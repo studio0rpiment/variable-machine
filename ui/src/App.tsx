@@ -253,6 +253,7 @@ export default function App() {
         <span className="label label--name">
           {APP_NAME}{status?.version && <span className="label--version"> {status.version}</span>}
         </span>
+        {!BUILT_PROJECT && (
         <nav className="shell__nav shell__modes" aria-label={say('shared.modes')}>
           <Explained id="panel.projects">
             <a href="#projects" className={`nav-link label ${view === 'projects' ? 'is-active' : ''}`.trim()} aria-current={view === 'projects' ? 'page' : undefined} title={say('shared.mode.projects.about')}>
@@ -269,10 +270,11 @@ export default function App() {
             {say('shared.mode.about')}
           </a>
         </nav>
+        )}
         <StatusLine />
         <FlagsToggle />
         <ThemeToggle mode={theme.mode} onToggle={toggle} />
-        {view === 'make' && <ZoomToggle whole={wholeMap} onToggle={() => setWholeMap(!wholeMap)} titles={{ full: say('shared.make.fullTitle'), zoom: say('shared.make.zoomTitle') }} />}
+        {view === 'make' && !BUILT_PROJECT && <ZoomToggle whole={wholeMap} onToggle={() => setWholeMap(!wholeMap)} titles={{ full: say('shared.make.fullTitle'), zoom: say('shared.make.zoomTitle') }} />}
       </header>
       )}
       <main ref={mainRef} className={`shell__main ${mode || view === 'make' ? 'shell__main--project' : ''}`.trim()}>
@@ -357,6 +359,9 @@ export default function App() {
               </div>
             </div>
           </>
+        ) : BUILT_PROJECT ? (
+          // a project's own copy opens only into its walkthrough: nothing else shows while that loads
+          <p className="label built-opening">{say('shared.opening', { name: APP_NAME })}</p>
         ) : (
           <>
             {view === 'projects' && <GuideBar panel="projects" onFill={fill} />}

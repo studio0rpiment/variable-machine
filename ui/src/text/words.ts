@@ -9,6 +9,7 @@ export const WORDS = {
   "shared.mode.projects.about": "the project cards: finished work, one card each, followed step by step",
   "shared.mode.make": "make your own",
   "shared.mode.make.about": "all of Variable Machine on one page, with the Start map as the way round it",
+  "shared.opening": "opening {name}…",
   "shared.mode.about": "about",
   "shared.make.map": "the Start map: a box goes to its part of the page",
   "shared.make.fullTitle": "show the whole map",

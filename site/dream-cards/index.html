@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dream Cards</title>
+<meta name="description" content="An installation for a dream: sixteen cards for who, what, when and where; each of the 256 combinations read from guide texts such as the Zhougong jiemeng, and drawn. On an Apple Silicon Mac.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<meta property="og:title" content="Dream Cards">
+<meta property="og:description" content="Sixteen cards, 256 combinations, each read from the guide texts you choose and drawn, on your own Mac.">
+<meta property="og:image" content="https://variablemachine.orpiment.studio/dream-cards/dream-cards.png">
+</head>
+<body data-zip="dream-cards">
+<section class="project-top">
+  <img src="/dream-cards/dream-cards.png" alt="Dream Cards' page: the route from the cards and the guide texts to a reading and drawings of each combination and the room, with the steps numbered and the decisions below.">
+</section>
+<main>
+  <h1>Dream Cards</h1>
+  <p class="lead">An installation for a dream. The deck is sixteen cards: four for each quality of a dream, who, what, when and where. A visitor chooses one card of each: there are 256 combinations. Each is interpreted from the guide texts the artist chose (the <em>Zhougong jiemeng</em>, Wang Fu, the <em>Liezi</em>, her own writing, or others she uploads): a language model reads the passages nearest the four cards and writes the interpretation. Kandinsky 2.2 draws variations of the combination.</p>
+
+  <p><strong>Install <span class="version">v0.5.4</span>:</strong> open Terminal (cmd-space, type <em>Terminal</em>, press Return), paste this line and press Return. Install Ollama and Node first: <a href="#start">what you need</a>.</p>
+  <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream</code><button class="copy" type="button">copy</button></div>
+  <div class="actions">
+    <a class="button button--main" id="download" href="https://github.com/studio0rpiment/variable-machine/releases">Download <span class="version">v0.5.4</span> (zip<span class="size"></span>)</a>
+    <a class="button" href="/">Variable Machine</a>
+    <a class="button" href="https://github.com/studio0rpiment/variable-machine">The code on GitHub</a>
+  </div>
+  <p class="note">Free for teaching, study and personal use (<a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial</a>). It runs entirely on your own Mac, the room included.</p>
+
+  <h2 id="start">Start here</h2>
+  <p><strong>You need:</strong> a Mac with Apple Silicon (M1 or later), 16 GB of memory or more, and macOS 14 or later. Kandinsky 2.2, which draws, is 9 GB. Drawing all 256 combinations takes about 3 hours at two variations each; any not drawn before the show is drawn in the room.</p>
+  <ol class="steps">
+    <li><div>
+      <strong>Install two things</strong> <span class="muted">(once)</span>
+      <ul>
+        <li><strong>Ollama</strong>, which runs the language models: download it from <a href="https://ollama.com/download">ollama.com</a> and install it.</li>
+        <li><strong>Node 22 or newer</strong>, which runs the app: download the LTS installer from <a href="https://nodejs.org">nodejs.org</a> and open it.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <strong>Paste one line into Terminal</strong>
+      <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream</code><button class="copy" type="button">copy</button></div>
+      <p>It downloads Dream Cards into a <code>dream-cards</code> folder in your home folder, makes a <strong>Dream Cards</strong> app in Applications, and opens it. The first time it installs the training tools (Python and MLX), which takes a few minutes. Then it opens <code>http://localhost:4823</code> in your browser. <a href="/install.sh">Read the install script</a>.</p>
+      <p><strong>Next time,</strong> open <strong>Dream Cards</strong> like any other app. <strong>To stop it,</strong> close its Terminal window. <strong>To update it,</strong> paste the same line again: your deck and readings stay as they are.</p>
+    </div></li>
+    <li><div>
+      <strong>Choose a walkthrough</strong>
+      <p>The page is the route, drawn as a map, with the decisions under it: the cards (her own pictures, or a demo deck), the guide texts and the models. Each step shows the command it runs.</p>
+    </div></li>
+  </ol>
+
+  <h2>Two walkthroughs</h2>
+  <dl class="tabs">
+    <dt>dream reading</dt><dd>With ready-made models: a language model reads every combination from the guide texts, and Kandinsky draws it. All 256 can be made before the show, read and redone.</dd>
+    <dt>trained</dt><dd>With models the student trains. A ready-made model, the teacher, reads all 256 combinations; its readings become training rows, which she reads, edits or rejects. A small model of her choosing is trained on the rows she keeps and reads every combination again: the dream reader is now hers. Her own drawings, made into a latent image and trained, give Kandinsky her style.</dd>
+  </dl>
+
+  <h2>The guide texts</h2>
+  <p>Public-domain texts the cards can bring in: the <em>Zhougong jiemeng</em> (周公解夢), Wang Fu's "The kinds of dream" (夢列), the <em>Liezi</em> in Chinese and in Lionel Giles's English, the <em>Zhuangzi</em>, Freud, Jung, the <em>Kuunmong</em>, and texts on dream incubation. Or her own writing, uploaded as .txt or .md. No text trains a model; each combination's page prints the passages it was written from.</p>
+
+  <h2>What you end up with</h2>
+  <p>A deck of sixteen cards, each matched to the words of the <em>Zhougong jiemeng</em>; an interpretation and variations for every combination, each with a page showing the passages it was written from; and a room page that runs full screen: four rows of cards, a visitor's choice, the interpretation and the pictures. In the trained walkthrough, also a dream reader of your own in Ollama, a style of your own for Kandinsky, and a package of the reader with its rows and where they came from.</p>
+
+  <h2>What it can't do</h2>
+  <p>It doesn't interpret anyone's dream: a small language model paraphrases the passages of the guide texts nearest the four cards, and the passages are found by how near their words are to the cards' words, not by understanding. The <em>Zhougong jiemeng</em> is reached through a glossary of about 140 characters, so a card is read only through those words. The glosses and readings can be wrong; each page prints the passages beside them. A trained reader is no better a reader than the teacher, only smaller and hers.</p>
+
+  <h2>Part of Variable Machine</h2>
+  <p>Dream Cards is one project from <a href="/">Variable Machine</a>, on its own: the same walkthroughs, with only what this project uses. It runs on its own port, so it can run beside Variable Machine, and keeps its own workspace. The other projects:</p>
+  <div class="projects">
+    <a href="/transversal-research-engine/"><strong>Transversal Research Engine</strong><span>searches the humanities, the sciences and technology together</span></a>
+    <a href="/latent-image/"><strong>Latent Image</strong><span>the picture a set of pictures holds without any one of them showing it</span></a>
+  </div>
+
+  <h2>Removing it</h2>
+  <p>Drag the <code>dream-cards</code> folder in your home folder, and the <strong>Dream Cards</strong> app in Applications, to the Trash. Ollama and Node stay, for anything else that uses them.</p>
+
+  <footer>
+    <p>Dream Cards, from Variable Machine, by <a href="https://orpiment.studio">Studio Orpiment</a> · Kevin Patton. Code: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a>; commercial use by license. Documents: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Kandinsky 2.2: Apache 2.0. The guide texts carry their own terms, recorded with each one.</p>
+  </footer>
+</main>
+<script src="/project.js"></script>
+</body>
+</html>

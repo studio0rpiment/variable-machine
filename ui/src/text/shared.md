@@ -29,6 +29,11 @@ make your own
 
 all of Variable Machine on one page, with the Start map as the way round it
 
+### A project's own copy, while its walkthrough loads
+`shared.opening`
+
+opening {name}…
+
 ### About
 `shared.mode.about`
 

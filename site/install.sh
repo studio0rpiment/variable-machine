@@ -7,8 +7,12 @@
 # workspace: datasets, sets, adapters, models), makes a Variable Machine app in
 # Applications, and opens it. After that, start it from the app, like any other.
 #
-# For one project on its own, name it after bash -s: the same download, but the
-# app it makes opens only that project (Latent Image, Research Bot, Dream Cards):
+# For one project on its own, name it after bash -s. It downloads that project's
+# own copy (Latent Image, Transversal Research Engine, Dream Cards) into its own folder
+# (~/latent-image, ~/transversal-research-engine,
+# ~/dream-cards) and makes its app. A release
+# without that copy gives Variable Machine instead, with an app that opens only
+# the project:
 #
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s latent
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s research
@@ -24,16 +28,16 @@
 main() {
   set -u
   REPO="studio0rpiment/variable-machine"
-  DEST="${VARIABLE_MACHINE_HOME:-$HOME/variable-machine}"
   # The Applications folder; on a Mac where this user can't write there (not an
   # administrator), the Applications folder in their home folder.
   if [ -w /Applications ]; then APPS=/Applications; else APPS="$HOME/Applications"; fi
-  # The app to make: Variable Machine, or one project's (its launcher sits beside Variable Machine.command)
+  # The app to make: Variable Machine, or one project's
+  # FOLDER is the project's copy: its zip on a release (latent-image-v0.5.5.zip) and its folder
   case "${1:-}" in
-    "") NAME="Variable Machine" ;;
-    latent) NAME="Latent Image" ;;
-    research) NAME="Research Bot" ;;
-    dream) NAME="Dream Cards" ;;
+    "") NAME="Variable Machine"; FOLDER="" ;;
+    latent) NAME="Latent Image"; FOLDER="latent-image" ;;
+    research) NAME="Transversal Research Engine"; FOLDER="transversal-research-engine" ;;
+    dream) NAME="Dream Cards"; FOLDER="dream-cards" ;;
     *) printf '\n\033[31m✗ There is no project called %s here.\033[0m\n  Try latent, research or dream, or nothing for all of Variable Machine.\n' "$1"; exit 1 ;;
   esac
 
@@ -47,15 +51,15 @@ main() {
   }
 
   echo
-  bold "Variable Machine: install"
+  bold "$NAME: install"
   echo
 
-  [ "$(uname)" = "Darwin" ] || stop "This isn't a Mac." "Variable Machine runs on a Mac with Apple Silicon."
+  [ "$(uname)" = "Darwin" ] || stop "This isn't a Mac." "$NAME runs on a Mac with Apple Silicon."
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] \
-    || stop "This Mac has an Intel processor." "Variable Machine trains models with MLX, which needs Apple Silicon (M1 or later)."
+    || stop "This Mac has an Intel processor." "$NAME trains models with MLX, which needs Apple Silicon (M1 or later)."
   MACOS="$(sw_vers -productVersion)"
   [ "${MACOS%%.*}" -ge 14 ] \
-    || stop "macOS $MACOS is too old." "Variable Machine needs macOS 14 (Sonoma) or later: Apple menu → System Settings → General → Software Update."
+    || stop "macOS $MACOS is too old." "$NAME needs macOS 14 (Sonoma) or later: Apple menu → System Settings → General → Software Update."
 
   # ---- the newest release ----
   bold "1. Finding the newest release"
@@ -66,9 +70,22 @@ main() {
   fi
   TAG="${VARIABLE_MACHINE_TAG:-$(printf '%s' "$RELEASE" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)}"
   [ -n "$TAG" ] || stop "GitHub didn't answer." "Check the internet connection and paste the line again."
-  # The zip attached to the release (GitHub counts its downloads); else GitHub's source zip.
-  ZIP_URL="$(printf '%s' "$RELEASE" | sed -n 's/.*"browser_download_url": *"\([^"]*\.zip\)".*/\1/p' | head -1)"
-  [ -n "$ZIP_URL" ] || ZIP_URL="https://github.com/$REPO/archive/refs/tags/$TAG.zip"
+  # The zips attached to the release (GitHub counts their downloads)
+  ZIPS="$(printf '%s' "$RELEASE" | sed -n 's/.*"browser_download_url": *"\([^"]*\.zip\)".*/\1/p')"
+  # a project's own copy, if this release has one
+  ZIP_URL=""
+  [ -n "$FOLDER" ] && ZIP_URL="$(printf '%s\n' "$ZIPS" | grep "/$FOLDER-[^/]*\.zip$" | head -1)"
+  if [ -n "$ZIP_URL" ]; then
+    DEST="${VARIABLE_MACHINE_HOME:-$HOME/$FOLDER}"
+    LAUNCHER="$NAME.command"
+  else
+    # Variable Machine: its zip on the release, else GitHub's source zip
+    ZIP_URL="$(printf '%s\n' "$ZIPS" | grep "/variable-machine-[^/]*\.zip$" | head -1)"
+    [ -n "$ZIP_URL" ] || ZIP_URL="https://github.com/$REPO/archive/refs/tags/$TAG.zip"
+    DEST="${VARIABLE_MACHINE_HOME:-$HOME/variable-machine}"
+    LAUNCHER="Variable Machine.command"
+    [ -n "$FOLDER" ] && say "  $TAG has no copy of $NAME on its own yet: installing Variable Machine, opened only on $NAME."
+  fi
   say "  $TAG"
   echo
   # The app carries the version in its name (Variable Machine 0.5.0), so it is clear which one is installed.
@@ -83,7 +100,7 @@ main() {
     || stop "The download didn't finish." "Check the internet connection and paste the line again."
   run unzip -q "$TMP/vm.zip" -d "$TMP" || stop "The download is damaged." "Paste the line again."
   SRC="$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)"
-  [ -f "$SRC/Variable Machine.command" ] || stop "The download doesn't look like Variable Machine." "Tell your teacher."
+  [ -f "$SRC/$LAUNCHER" ] || stop "The download doesn't look like $NAME." "Tell your teacher."
   echo
 
   # ---- into place ----
@@ -91,7 +108,7 @@ main() {
     bold "3. Updating $DEST"
     say "  Your workspace (datasets, sets, adapters, models) stays as it is."
     # No --delete: whatever is already there, and isn't in the release, stays.
-    run rsync -a "$SRC/" "$DEST/" || stop "The update didn't finish." "Close Variable Machine's Terminal window if it is open, then paste the line again."
+    run rsync -a "$SRC/" "$DEST/" || stop "The update didn't finish." "Close $NAME's Terminal window if it is open, then paste the line again."
   else
     bold "3. Putting it in $DEST"
     run mv "$SRC" "$DEST" || stop "It couldn't be put in $DEST."
