@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
-/** Repo root: helper/src/ → ../.. */
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+/** Repo root: helper/src/ → ../.. ; in a project's own copy the helper is one file, helper/helper.mjs → .. */
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), process.env.VM_BUILT_FOR ? '..' : '../..')
 export const WORKSPACE = path.join(ROOT, 'workspace')
 export const UI_DIST = path.join(ROOT, 'ui', 'dist')
 export const PYTHON_PROJECT = path.join(ROOT, 'python')

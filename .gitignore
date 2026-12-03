@@ -1,5 +1,7 @@
 node_modules/
 ui/dist/
+# the projects' own copies, made by npm run build:project
+dist/
 python/.venv/
 .DS_Store
 *.log

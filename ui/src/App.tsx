@@ -80,6 +80,12 @@ function fromHash(): { view: View; part: Part | null } {
  * the terminal docked underneath, always visible. Panels stay mounted when
  * hidden so a chat or a half-edited Modelfile survives switching.
  */
+
+/** A project's own copy (scripts/build-project.ts): the projects it is built for, its walkthroughs the whole app; empty in Variable Machine. */
+const BUILT_PROJECT: string = import.meta.env.VITE_VM_PROJECT ?? ''
+/** The name at the top of the page: the project's, in its own copy. */
+const APP_NAME: string = import.meta.env.VITE_VM_NAME || 'Variable Machine'
+
 export default function App() {
   const { theme, toggle } = useTheme()
   const [at, setAt] = useState(fromHash)
@@ -92,7 +98,7 @@ export default function App() {
   const view: View = at.view
   // started for one project, or a few (VARIABLE_MACHINE_PROJECT=latent, or dream,dream-trained): their walkthroughs are the whole app; anywhere else leads back into the first
   const { status } = useHelperState()
-  const onlyKey = (status?.project ?? '').split(',').filter((id) => SCHEMATICS.has(id)).join(',')
+  const onlyKey = (BUILT_PROJECT || status?.project || '').split(',').filter((id) => SCHEMATICS.has(id)).join(',')
   const only = useMemo(() => (onlyKey ? onlyKey.split(',') : null), [onlyKey])
   /** Follow a project from its first step not done. */
   const follow = useCallback((p: Project) => {
@@ -194,7 +200,7 @@ export default function App() {
       {mode ? (
         <header className="shell__top project-top" aria-label={say('projects.mode.label')}>
           <span className="label label--name">
-          Variable Machine{status?.version && <span className="label--version"> {status.version}</span>}
+          {APP_NAME}{status?.version && <span className="label--version"> {status.version}</span>}
         </span>
           <span className="label project-top__name">
             {!only && (
@@ -245,7 +251,7 @@ export default function App() {
       ) : (
       <header className="shell__top">
         <span className="label label--name">
-          Variable Machine{status?.version && <span className="label--version"> {status.version}</span>}
+          {APP_NAME}{status?.version && <span className="label--version"> {status.version}</span>}
         </span>
         <nav className="shell__nav shell__modes" aria-label={say('shared.modes')}>
           <Explained id="panel.projects">

@@ -23,6 +23,7 @@ import { papersCommand } from './papers.ts'
 import { moodCommand } from './mood.ts'
 import { latentCommand } from './latent.ts'
 import { dreamCommand } from './dream.ts'
+import { BUILT_FOR, helpFor, offered } from './builtFor.ts'
 
 export { stopRunning } from './run.ts'
 
@@ -171,6 +172,8 @@ async function runLine(line: string, gui: boolean): Promise<boolean> {
     return false
   }
   const [cmd, ...args] = words
+  // a project's own copy: another project's command isn't here
+  if (!offered(cmd)) return print(`${cmd}: not part of this copy, which is made for one project (${BUILT_FOR}); it is in Variable Machine`), false
   if (cmd in FILE_FLAGS) return fileCommand(cmd, args)
   if (cmd === 'ollama') return ollamaCommand(args)
   if (cmd === 'data') return dataCommand(args, line)
@@ -190,7 +193,7 @@ async function runLine(line: string, gui: boolean): Promise<boolean> {
   if (cmd === 'zip') return zipCommand(args)
   if (cmd === 'trash') return trashCommand(args)
   if (cmd === 'unzip') return unzipCommand(args)
-  if (cmd === 'help') return print(HELP), true
+  if (cmd === 'help') return print(helpFor(HELP)), true
   if (cmd === 'status') return printStatus()
   if (cmd === 'doctor') {
     const checks = await runDoctor()

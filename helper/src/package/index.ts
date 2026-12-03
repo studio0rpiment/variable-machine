@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { build } from 'esbuild'
 import { ROOT, WORKSPACE } from '../config.ts'
+import { BUNDLES } from './bundles.ts'
 import { print } from '../hub.ts'
 import { formatBytes } from '../run.ts'
 import type { DatasetManifest } from '../shared/manifest.ts'
@@ -31,22 +31,16 @@ const readJson = async <T>(p: string): Promise<T | null> => {
   }
 }
 
-/** ask.js: the runner and the ask function, bundled into one file that works in a page, in Node and on the command line. */
+/** ask.js (package/bundles.ts); a project's own copy has no esbuild, so its build made the file ahead (scripts/build-project.ts) */
 async function bundleAsk(): Promise<string> {
-  const out = await build({
-    entryPoints: [path.join(import.meta.dirname, 'ask.ts')],
-    bundle: true,
-    write: false,
-    format: 'iife',
-    globalName: 'askTable',
-    platform: 'neutral',
-    target: 'es2020',
-    external: ['fs', 'path', 'dgram', 'buffer'],
-    legalComments: 'none',
-    banner: { js: '/* ask.js, made by Variable Machine: question → Ollama → query → runner → answer. See README.md. The query format is described in the runner below (tableQuery). */' },
-    footer: { js: "if (typeof module === 'object' && module.exports) { module.exports = askTable; if (require.main === module) askTable.cli(process.argv.slice(2), __dirname).catch((e) => { console.error(e.message); process.exit(1) }) }" },
-  })
-  return out.outputFiles[0].text
+  return bundle('ask.js')
+}
+
+async function bundle(file: keyof typeof BUNDLES): Promise<string> {
+  if (process.env.VM_BUILT_FOR) return fs.readFile(path.join(ROOT, 'helper', file), 'utf8')
+  const { build } = await import('esbuild')
+  const out = await build({ ...BUNDLES[file], write: false })
+  return out.outputFiles![0].text
 }
 
 interface Adapter {
@@ -85,19 +79,9 @@ async function copyModel(dir: string, model: string, mf: string, adapter: Adapte
   return true
 }
 
-/** research.js: the research bot's whole loop for Node, bundled with the search code (shared/research.ts) into one file. */
+/** research.js (package/bundles.ts) */
 async function bundleResearch(): Promise<string> {
-  const out = await build({
-    entryPoints: [path.join(import.meta.dirname, 'research.ts')],
-    bundle: true,
-    write: false,
-    format: 'cjs',
-    platform: 'node',
-    target: 'node20',
-    legalComments: 'none',
-    banner: { js: '#!/usr/bin/env node\n/* research.js, made by Variable Machine: topic → searches → real papers and posts → the judge → a reading list. See README.md. */' },
-  })
-  return out.outputFiles[0].text
+  return bundle('research.js')
 }
 
 /** `package <judge>`: a relevance judge, with research.js that runs the whole loop on the student's topic. */

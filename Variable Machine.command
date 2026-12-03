@@ -8,8 +8,14 @@
 # Every command it runs is shown with ▸ in front, as in the app's own terminal.
 
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+# A project's own copy (scripts/build-project.ts) starts this from its own
+# .command, naming itself and its folder; Variable Machine names neither.
+HERE="${VARIABLE_MACHINE_HOME:-$(cd "$(dirname "$0")" && pwd)}"
 cd "$HERE" || exit 1
+NAME="${VARIABLE_MACHINE_NAME:-Variable Machine}"
+# a project's copy comes built: its helper is one file and its page is ready, so npm isn't needed
+PREBUILT=0
+[ -f helper/helper.mjs ] && PREBUILT=1
 
 PORT="${VARIABLE_MACHINE_PORT:-4817}"
 URL="http://localhost:$PORT"
@@ -38,19 +44,19 @@ stop() {
 }
 
 echo
-bold "Variable Machine"
+bold "$NAME"
 say "$HERE"
 echo
 
 # ---- 1. this Mac ----
 bold "1. Checking this Mac"
 [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = "1" ] \
-  || stop "This Mac has an Intel processor." "Variable Machine trains models with MLX, which needs Apple Silicon (M1 or later)."
+  || stop "This Mac has an Intel processor." "$NAME trains models with MLX, which needs Apple Silicon (M1 or later)."
 say "  Apple Silicon: yes"
 
 MACOS="$(sw_vers -productVersion)"
 [ "${MACOS%%.*}" -ge 14 ] \
-  || stop "macOS $MACOS is too old." "Variable Machine needs macOS 14 (Sonoma) or later: Apple menu → System Settings → General → Software Update."
+  || stop "macOS $MACOS is too old." "$NAME needs macOS 14 (Sonoma) or later: Apple menu → System Settings → General → Software Update."
 say "  macOS: $MACOS"
 
 MEM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
@@ -90,20 +96,20 @@ if [ "$MISSING" -eq 1 ]; then
   say "Opening the download page(s) in your browser."
   [ -d /Applications/Ollama.app ] || command -v ollama >/dev/null 2>&1 || open "https://ollama.com/download"
   [ "$NODE_MAJOR" -ge 22 ] || open "https://nodejs.org"
-  stop "Install what is missing above, then double-click Variable Machine again."
+  stop "Install what is missing above, then double-click $NAME again."
 fi
 
 if command -v uv >/dev/null 2>&1; then
   say "  uv: $(uv --version | cut -d' ' -f2)"
 else
   say "  uv: not installed. It runs training. Installing it now:"
-  run sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh' || stop "uv did not install." "Check the internet connection and double-click Variable Machine again."
-  command -v uv >/dev/null 2>&1 || stop "uv installed, but this window cannot find it." "Close this window and double-click Variable Machine again."
+  run sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh' || stop "uv did not install." "Check the internet connection and double-click $NAME again."
+  command -v uv >/dev/null 2>&1 || stop "uv installed, but this window cannot find it." "Close this window and double-click $NAME again."
 fi
 echo
 
 # ---- 3. already running? ----
-if curl -s --max-time 2 "$URL/" | grep -q '<title>Variable Machine'; then
+if curl -s --max-time 2 "$URL/" | grep -q "<title>$NAME"; then
   # After an update, the copy still running is the older version: stop it, then start this one.
   # Only when it runs from this folder; another copy on the same port is left alone.
   INSTALLED="$(cat .vm-version 2>/dev/null)"
@@ -111,12 +117,12 @@ if curl -s --max-time 2 "$URL/" | grep -q '<title>Variable Machine'; then
   OLD_PID="$(lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1)"
   OLD_DIR="$( [ -n "$OLD_PID" ] && lsof -a -p "$OLD_PID" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
   if [ -n "$INSTALLED" ] && [ "$RUNNING" != "$INSTALLED" ] && [ "$OLD_DIR" = "$PWD" ]; then
-    bold "An older version of Variable Machine is running: stopping it to start $INSTALLED."
+    bold "An older version of $NAME is running: stopping it to start $INSTALLED."
     run kill "$OLD_PID"
     for _ in 1 2 3 4 5 6 7 8 9 10; do lsof -t -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || break; sleep 1; done
     echo
   else
-    bold "Variable Machine is already running."
+    bold "$NAME is already running."
     run open "$URL"
     say "It runs in another Terminal window; close that one to stop it."
     sleep 3
@@ -129,9 +135,11 @@ bold "3. Getting the app ready"
 # hash file: a short fingerprint of a lockfile, so installs run only when it changes
 hash() { shasum "$1" | cut -c1-16; }
 
-if [ ! -f node_modules/.vm-installed ] || [ "$(cat node_modules/.vm-installed)" != "$(hash package-lock.json)" ]; then
+if [ "$PREBUILT" = 1 ]; then
+  say "  App: comes built"
+elif [ ! -f node_modules/.vm-installed ] || [ "$(cat node_modules/.vm-installed)" != "$(hash package-lock.json)" ]; then
   say "  Installing the app's packages (the first time takes a minute or two)."
-  run npm install --no-audit --no-fund || stop "npm install did not finish." "Check the internet connection and double-click Variable Machine again."
+  run npm install --no-audit --no-fund || stop "npm install did not finish." "Check the internet connection and double-click $NAME again."
   hash package-lock.json > node_modules/.vm-installed
 else
   say "  App packages: installed"
@@ -139,14 +147,16 @@ fi
 
 if [ ! -f python/.venv/.vm-installed ] || [ "$(cat python/.venv/.vm-installed)" != "$(hash python/uv.lock)" ]; then
   say "  Installing the training tools: Python and MLX (the first time takes a few minutes)."
-  run uv sync --project python || stop "uv sync did not finish." "Check the internet connection and double-click Variable Machine again."
+  run uv sync --project python || stop "uv sync did not finish." "Check the internet connection and double-click $NAME again."
   hash python/uv.lock > python/.venv/.vm-installed
 else
   say "  Training tools: installed"
 fi
 
 # The page is built from ui/src; build it when it's missing or a source file is newer.
-if [ ! -f ui/dist/index.html ] || [ -n "$(find ui/src ui/index.html -newer ui/dist/index.html -type f 2>/dev/null | head -1)" ]; then
+if [ "$PREBUILT" = 1 ]; then
+  :
+elif [ ! -f ui/dist/index.html ] || [ -n "$(find ui/src ui/index.html -newer ui/dist/index.html -type f 2>/dev/null | head -1)" ]; then
   say "  Building the page."
   run npm run build -w ui --silent || stop "The page did not build." "Tell your teacher what the window above says."
 else
@@ -175,17 +185,21 @@ fi
 echo
 
 # ---- 6. the app ----
-bold "5. Starting Variable Machine"
+bold "5. Starting $NAME"
 say "  Leave this window open while you use it. Close it (or press ctrl-C) to stop."
 echo
 
 # Closing the window (a hangup) or ctrl-C reaches the app directly: it tidies up
 # (temporary variants) and stops. This window only waits for it to finish.
-VARIABLE_MACHINE_PORT="$PORT" VARIABLE_MACHINE_OPEN="${VARIABLE_MACHINE_OPEN:-1}" node --import tsx helper/src/index.ts &
+if [ "$PREBUILT" = 1 ]; then
+  VARIABLE_MACHINE_PORT="$PORT" VARIABLE_MACHINE_OPEN="${VARIABLE_MACHINE_OPEN:-1}" node helper/helper.mjs &
+else
+  VARIABLE_MACHINE_PORT="$PORT" VARIABLE_MACHINE_OPEN="${VARIABLE_MACHINE_OPEN:-1}" node --import tsx helper/src/index.ts &
+fi
 APP=$!
 trap 'wait "$APP"; exit 0' HUP INT
 trap 'kill -TERM "$APP" 2>/dev/null; wait "$APP"; exit 0' TERM
 wait "$APP"
 CODE=$?
 # It stopped by itself (a port clash, an error): keep the window open so its message can be read.
-[ "$CODE" -eq 0 ] || stop "Variable Machine stopped (code $CODE)." "The lines above say why."
+[ "$CODE" -eq 0 ] || stop "$NAME stopped (code $CODE)." "The lines above say why."
