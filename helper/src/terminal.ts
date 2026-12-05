@@ -13,6 +13,7 @@ import { recipeCommand } from './recipes.ts'
 import { formatChecks, runDoctor } from './doctor.ts'
 import { unzipCommand, zipCommand } from './share.ts'
 import { modelCommand } from './tools.ts'
+import { pythonCommand } from './ready.ts'
 import { modelsCommand } from './modelsFolder.ts'
 import { lookCommand } from './pagerun.ts'
 import { voiceCommand } from './voice.ts'
@@ -63,6 +64,8 @@ const HELP = `commands
 
   model list | model get <cutout|depth|select>    ready-made tool models, into workspace/tools/
   model get <smolvlm-256m|smolvlm-500m>           a model that sees: its GGUFs into workspace/tools/, then ollama create
+  model get <hf id>                               a training base, now rather than on the first train: workspace/hf/
+  python get <latent|mood|sees|voice>…            a project's Python packages, now rather than on its first command
   look <cutout|depth|select> images/<set>/<photo> [--point x,y]… [--not x,y]…   runs in the page; into workspace/outputs/
   look example classic-cv                         the example photos: duck, teapot, bunny
   look museum "<search>" <set> [--limit 40]       public-domain artworks (CC0) from the Art Institute of Chicago
@@ -183,6 +186,7 @@ async function runLine(line: string, gui: boolean): Promise<boolean> {
   if (['train', 'fuse', 'register', 'export', 'merge', 'prefer'].includes(cmd)) return recipeCommand(cmd, args, line)
   if (cmd === 'model') return modelCommand(args)
   if (cmd === 'models') return modelsCommand(args)
+  if (cmd === 'python') return pythonCommand(args)
   if (cmd === 'look') return lookCommand(args, line)
   if (cmd === 'speak' || cmd === 'listen') return voiceCommand(cmd, args, line)
   if (cmd === 'gesture') return gestureCommand(args, line)

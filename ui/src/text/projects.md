@@ -1838,6 +1838,53 @@ the steps after it
 
 click a box: open its step
 
+## Getting ready to work offline
+
+### The box's name, for a screen reader
+`projects.offline.label`
+
+getting ready to work offline
+
+### The box's title
+`projects.offline.title`
+
+to work offline
+
+### Some things not here yet
+`projects.offline.missing`
+
+{n} of the {of} things it downloads for the decisions below aren't here yet. Get them while you have the internet; then it runs without it.
+
+### Everything here
+`projects.offline.ready`
+
+Everything it downloads for the decisions below is here, so it runs without the internet. A decision changed may need more.
+
+### The button
+`projects.offline.get`
+
+get everything ▸
+
+### The button, while it downloads
+`projects.offline.getting`
+
+downloading…
+
+### The button, without the internet
+`projects.offline.noInternet`
+
+connect to the internet to get them
+
+### Python packages, as a thing needed
+`projects.offline.python`
+
+the Python packages for {extras}
+
+### What the research engine still needs the internet for
+`projects.offline.research`
+
+Searching the sources, checking links and reading free copies still need it; screening, your decisions, summaries from abstracts and training don't.
+
 ## Project mode: the decisions
 
 ### What it follows

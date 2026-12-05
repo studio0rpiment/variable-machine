@@ -8,6 +8,7 @@ import { AVERAGES, chooseDream, chooseSet, EMBEDDERS, LEADS, LIBRARY, QUALITIES,
 import { say } from '../text/say'
 import type { Project, Step } from './ProjectsPanel'
 import PackedOptions from './PackedOptions'
+import OfflineBox from './OfflineBox'
 
 /**
  * Project mode for the dream reading. Its schematic is the Start map, opened
@@ -391,6 +392,7 @@ export function DreamDecisions({ project }: { project: Project }) {
 
   return (
     <section className="voice-decisions" aria-label={say('projects.dream.decisions')}>
+      <OfflineBox items={facts.offline} />
       <PackedOptions className="voice-subs">
         <Decision box="cards" q={say('projects.dream.decision.cards')}>
           <Choice on={c.cards === 'own'} onPick={() => chooseDream('cards', 'own')} name={say('projects.dream.cards.own')}>

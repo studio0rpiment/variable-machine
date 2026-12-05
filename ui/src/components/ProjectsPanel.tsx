@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { joinWords } from '@shared/quote'
 import type { DatasetManifest } from '@shared/manifest'
-import { useHelperEvent } from '../hooks/useHelper'
+import { useHelperEvent, useHelperState } from '../hooks/useHelper'
 import { runCommand } from '../lib/helper'
 import { listDir, readFile, readManifests } from '../lib/workspace'
 import CommandPreview from './CommandPreview'
@@ -113,6 +113,15 @@ export interface LatentFacts {
   collection: string
   /** your own texts brought in (data raw file), by name */
   own: string[]
+  /** what it needs from the internet, to run offline after */
+  offline: OfflineItem[]
+}
+
+/** One thing a project needs from the internet, whether it is here, and the command that gets it. */
+export interface OfflineItem {
+  name: string
+  here: boolean
+  line: string
 }
 
 /** What the dream reading's schematic and views show: the route's steps, and what the decisions can choose from. */
@@ -129,6 +138,8 @@ export interface DreamFacts {
   tools: string[]
   /** the trained dream reader's card: the same dream, with a reader and a style trained by the student */
   trained?: boolean
+  /** what it needs from the internet, to run offline after */
+  offline: OfflineItem[]
 }
 
 /** What the research bot's schematic shows: the route's steps, and what the decisions can choose from. */
@@ -141,6 +152,8 @@ export interface ResearchFacts {
   ollama: { name: string; size: number }[]
   /** the point of view made, once it is in Ollama */
   view?: string
+  /** what it needs from the internet, to run offline after */
+  offline: OfflineItem[]
 }
 
 /** What a character's voice schematic shows: the steps of the route chosen, and what the decisions can choose from. */
@@ -238,16 +251,29 @@ interface Have {
   setSizes: Record<string, number>
   /** the zips in workspace/shared */
   zips: string[]
+  /** from the helper: the Python extras installed, and the Hugging Face models downloaded */
+  extras: string[]
+  bases: string[]
 }
 
-async function readHave(): Promise<Have> {
+/** What a project needs, one thing at a time: a tool model, an Ollama model, a training base, Python packages, a text. */
+const want = {
+  tool: (h: Have, t: string): OfflineItem => ({ name: t, here: h.tools.includes(t), line: joinWords(['model', 'get', t]) }),
+  pull: (h: Have, m: string): OfflineItem => ({ name: m, here: h.ollama.some((x) => x.name === m || x.name === `${m}:latest`), line: joinWords(['ollama', 'pull', m]) }),
+  base: (h: Have, id: string): OfflineItem => ({ name: id, here: h.bases.includes(id), line: joinWords(['model', 'get', id]) }),
+  python: (h: Have, extras: string[]): OfflineItem => ({ name: say('projects.offline.python', { extras: extras.join(', ') }), here: extras.every((e) => h.extras.includes(e)), line: joinWords(['python', 'get', ...extras]) }),
+  text: (h: Have, name: string, line: string): OfflineItem => ({ name, here: h.raw.some((r) => r.folder === name), line }),
+}
+
+async function readHave(): Promise<Omit<Have, 'extras' | 'bases'>> {
   const [raw, data, adapters, mfs, packages, tools, images, outputs, gestures, research, uploads, exampleGestures, classifiers, imageSets, latents, dreams] = await Promise.all([
     readManifests<Raw>('raw'),
     readManifests<DatasetManifest>('data'),
     readManifests<Adapter>('adapters'),
     listDir('modelfiles'),
     readManifests<{ name: string }>('packages'),
-    listDir('tools'),
+    // a tool model is here once its manifest is: model get writes it after the last file
+    readManifests<{ name: string }>('tools'),
     listDir('images'),
     readManifests<Output>('outputs'),
     readManifests<Gesture>('gestures'),
@@ -300,7 +326,7 @@ async function readHave(): Promise<Have> {
     checks,
     packages: packages.map((p) => p.folder),
     zips: shared.filter((f) => f.name.endsWith('.zip')).map((f) => f.name),
-    tools: tools.filter((t) => t.dir).map((t) => t.name),
+    tools: tools.map((t) => t.folder),
     images: sets,
     photo: photo && `images/${set}/${photo}`,
     outputs,
@@ -620,6 +646,7 @@ function dreamRoute(h: Have, c: DreamChoices): DreamFacts {
     uploads: h.texts,
     ollama: h.ollama,
     tools: h.tools,
+    offline: [...tools.map((t) => want.tool(h, t)), ...pull.map((m) => want.pull(h, m)), ...c.library.map((t) => want.text(h, t, LIBRARY_COMMAND[t])), want.python(h, ['latent', 'mood'])],
   }
 }
 
@@ -723,7 +750,9 @@ function trainedRoute(h: Have, c: DreamChoices): DreamFacts {
   })
   // the reader goes as its adapter and its rows, each zipped with its record and licence (package is for tables and judges)
   steps.push({ name: say('projects.dreamTrained.mode.package'), tab: 'share', node: 'share', commands: [joinWords(['zip', `adapters/${c.reader}`]), joinWords(['zip', `data/${c.readerSet}`])], done: h.zips.includes(`adapters-${c.reader}.zip`), parts: [] })
-  return { ...ready, steps, trained: true }
+  // the demo drawings are drawn from words, with Kandinsky's prior
+  const prior = styleOn && c.drawings.startsWith('demo') && !ready.offline.some((x) => x.name === 'kandinsky-prior')
+  return { ...ready, steps, trained: true, offline: [...ready.offline, ...(prior ? [want.tool(h, 'kandinsky-prior')] : []), want.base(h, c.base)] }
 }
 
 /**
@@ -868,7 +897,8 @@ function researchRoute(h: Have, c: ResearchChoices): ResearchFacts {
       parts: parts('papers.list'),
     },
   ]
-  if (c.take === 'list') return { steps, folder, folders: h.research.map((r) => r.folder), ollama: h.ollama }
+  const offline = [...need.map((m) => want.pull(h, m)), ...(c.take === 'view' ? [want.base(h, c.base)] : [])]
+  if (c.take === 'list') return { steps, folder, folders: h.research.map((r) => r.folder), ollama: h.ollama, offline }
 
   // a class: the students' decisions pooled into one folder first, and the point of view learns from that
   const pool = c.whose === 'class' ? h.research.find((r) => r.pooled?.includes(name)) : undefined
@@ -923,7 +953,7 @@ function researchRoute(h: Have, c: ResearchChoices): ResearchFacts {
     fill: { data: { pick: 'new' } },
     parts: parts('papers.items', 'papers.list'),
   })
-  return { steps, folder, folders: h.research.map((r) => r.folder), ollama: h.ollama, view: model }
+  return { steps, folder, folders: h.research.map((r) => r.folder), ollama: h.ollama, view: model, offline }
 }
 
 /**
@@ -1123,7 +1153,16 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
     link: latent?.room ? { path: `#latent-room/${collection}`, label: say('projects.latent.openRoom') } : undefined,
     parts: [],
   })
-  return { steps, sets: h.imageSets.map((s) => s.folder).filter((f) => f !== collection && !f.startsWith('classic-cv')), collection, own }
+  // Kandinsky's prior reads words: the example, the themes' words and a walk to words or a sentence
+  const offline = [
+    ...(taesd ? [want.tool(h, 'taesd')] : [want.tool(h, 'kandinsky'), ...(example || c.walk !== 'picture' ? [want.tool(h, 'kandinsky-prior')] : [])]),
+    ...(museum ? [{ name: 'hiroshige', here: !!has('hiroshige'), line: joinWords(['look', 'museum', 'Utagawa Hiroshige', 'hiroshige', '--limit', '100']) }] : []),
+    ...texts.map((t) => want.text(h, t.name, joinWords(['data', 'raw', ...t.args, t.name]))),
+    // the room finds the passages nearest each picture with an embedding model
+    ...(texts.length ? [want.pull(h, 'nomic-embed-text')] : []),
+    want.python(h, ['latent']),
+  ]
+  return { steps, sets: h.imageSets.map((s) => s.folder).filter((f) => f !== collection && !f.startsWith('classic-cv')), collection, own, offline }
 }
 
 function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices): Project[] {
@@ -1430,19 +1469,20 @@ const STATE_WORDS = { done: () => say('projects.step.done'), todo: () => say('pr
  */
 /** The projects, read from the workspace and read again whenever it changes: for the tab, and for the guide bar. */
 export function useProjects(): Project[] | null {
-  const [have, setHave] = useState<Have | null>(null)
+  const [have, setHave] = useState<Omit<Have, 'extras' | 'bases'> | null>(null)
   const choice = useGestureChoices()
   const voice = useVoiceChoices()
   const research = useResearchChoices()
   const latentC = useLatentChoices()
   const dream = useDreamChoices()
+  const { status } = useHelperState()
   const load = useCallback(() => void readHave().then(setHave), [])
   useEffect(load, [load])
   useHelperEvent(
     'workspace.changed',
     useCallback((e) => (e.path.endsWith('manifest.json') || /^research\/[^/]+\/(screen\.json|reading-list\.md)$/.test(e.path) || e.path.startsWith('chat/') || e.path.startsWith('modelfiles/') || e.path.startsWith('uploads/') || /^data\/[^/]+\/check-/.test(e.path) || e.path.endsWith('labels.md') || /^dreams\/[^/]+\/(choice|latest|deck|guide)\.json$/.test(e.path) || e.kind === 'addDir' || e.kind === 'unlinkDir') && load(), [load]),
   )
-  return have && projects(have, choice, voice, research, latentC, dream)
+  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream)
 }
 
 /** The steps a project follows in project mode: its route, where its decisions draw one; else its card's steps. */

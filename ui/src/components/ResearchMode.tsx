@@ -9,6 +9,7 @@ import { BUILT_SOURCES, chooseResearch, FIELD_LIST, LIBRARY_LIST, RANKERS, ROLE_
 import { say } from '../text/say'
 import type { Project, ResearchFacts, Step } from './ProjectsPanel'
 import PackedOptions from './PackedOptions'
+import OfflineBox from './OfflineBox'
 
 /**
  * Project mode for the research bot. Its schematic is the Start map, opened
@@ -443,6 +444,7 @@ export function ResearchDecisions({ project }: { project: Project }) {
 
   return (
     <section className="voice-decisions" aria-label={say('projects.research.decisions')}>
+      <OfflineBox items={facts.offline} note={say('projects.offline.research')} />
       <div className="voice-fork" data-box="list" role="radiogroup" aria-label={say('projects.research.decision.take')}>
         <h3 className="label voice-decision__q">{`◇ ${say('projects.research.decision.take')}`}</h3>
         <PackedOptions>

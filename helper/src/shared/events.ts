@@ -18,6 +18,8 @@ export interface Status {
   online?: boolean
   /** Hugging Face models already in workspace/hf, with their weights: these work offline. */
   downloaded?: string[]
+  /** The Python extras installed in python/.venv (latent, mood, sees, voice): these work offline. */
+  extras?: string[]
   /** The models folder every copy shares (models folder <path>), if one is chosen, and whether it is there now (a drive can be unplugged). */
   modelsFolder?: string
   modelsFolderOk?: boolean

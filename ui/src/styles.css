@@ -1278,6 +1278,11 @@ img.move-view__picture { transform: none; }
 .part[hidden] { display: none; }
 .part > * { order: var(--part-order, 0); }
 .research-note { color: var(--muted); margin: 0.4rem 0 0; }
+/* everything a project needs from the internet, and the button that gets it (OfflineBox) */
+.offline-box { padding: 0.6rem 0 0.8rem; border-bottom: 1px solid var(--line, currentColor); margin-bottom: 0.6rem; }
+.offline-box__items { list-style: none; margin: 0.4rem 0 0.6rem; padding: 0; display: grid; gap: 0.15rem; }
+.offline-box__items { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+.offline-box__items li.is-here { color: var(--muted); }
 
 /* ---- Make Your Own: every tab on one long page, under the Start map, which folds into a strip as the page scrolls ---- */
 .myo-page { display: flex; flex-direction: column; }

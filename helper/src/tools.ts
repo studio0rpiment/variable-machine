@@ -5,6 +5,8 @@ import { broadcast, print } from './hub.ts'
 import { spawnStreamed } from './run.ts'
 import { ENCODER_MODELS, KINDS, SEE_MODELS, TOOL_MODELS, TRACKER_MODELS, encoderModel, seeModelfile, toolModel, trackerModel, type EncoderModel, type SeeModel, type ToolModel, type TrackerModel } from './shared/kinds.ts'
 import { ollamaCommand } from './ollamaCommands.ts'
+import { getBase } from './ready.ts'
+import { HF_BASES } from './shared/library.ts'
 
 /**
  * `model get <name>`: download a ready-made tool model (shared/kinds.ts) into
@@ -236,6 +238,7 @@ export async function modelCommand(args: string[]): Promise<boolean> {
   if (sub === 'get' && tr && !rest.length) return getTracker(tr)
   const e = name ? encoderModel(name) : undefined
   if (sub === 'get' && e && !rest.length) return getEncoder(e)
-  print(`usage: model list | model get <${[...TOOL_MODELS, ...TRACKER_MODELS, ...SEE_MODELS, ...ENCODER_MODELS].map((x) => x.name).join('|')}>`)
+  if (sub === 'get' && name && !rest.length && HF_BASES.some((b) => b.id === name)) return getBase(name)
+  print(`usage: model list | model get <${[...TOOL_MODELS, ...TRACKER_MODELS, ...SEE_MODELS, ...ENCODER_MODELS].map((x) => x.name).join('|')}> | model get <${HF_BASES.map((b) => b.id).join('|')}>`)
   return false
 }

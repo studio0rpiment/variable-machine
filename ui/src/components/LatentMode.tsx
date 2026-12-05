@@ -8,6 +8,7 @@ import { BUILT_DIFFUSIONS, chooseLatent, DIFFUSIONS, MEDIA_TEXTS, PICTURES, togg
 import { say } from '../text/say'
 import type { LatentFacts, Project, Step } from './ProjectsPanel'
 import PackedOptions from './PackedOptions'
+import OfflineBox from './OfflineBox'
 
 /**
  * Project mode for the latent image. Its schematic is the Start map, with the
@@ -287,6 +288,7 @@ export function LatentDecisions({ project }: { project: Project }) {
 
   return (
     <section className="voice-decisions" aria-label={say('projects.latent.decisions')}>
+      <OfflineBox items={facts.offline} />
       <div className="voice-fork" data-box="photos" role="radiogroup" aria-label={say('projects.latent.decision.pictures')}>
         <h3 className="label voice-decision__q">{`◇ ${say('projects.latent.decision.pictures')}`}</h3>
         <PackedOptions>

@@ -103,6 +103,20 @@ async function readDownloaded(): Promise<string[]> {
   return found.sort()
 }
 
+/** The Python extras (python/pyproject.toml), with a package that shows each is installed. */
+export const EXTRAS: Record<string, string> = { latent: 'torch', mood: 'onnxruntime', sees: 'mlx_vlm', voice: 'mlx_audio' }
+
+/** The Python extras installed in python/.venv: each one's own package is in site-packages. */
+async function readExtras(): Promise<string[]> {
+  const lib = path.join(PYTHON_PROJECT, '.venv', 'lib')
+  const found: string[] = []
+  for (const py of await fs.promises.readdir(lib).catch(() => [] as string[])) {
+    const site = await fs.promises.readdir(path.join(lib, py, 'site-packages')).catch(() => [] as string[])
+    for (const [extra, pkg] of Object.entries(EXTRAS)) if (site.includes(pkg) && !found.includes(extra)) found.push(extra)
+  }
+  return found.sort()
+}
+
 /**
  * Online or not: Hugging Face asked once a minute, 4 s at most (VARIABLE_MACHINE_OFFLINE=1 says offline
  * without asking: a room with no internet, or to try it). Offline, every Python command gets
@@ -126,7 +140,7 @@ export async function probeNetwork() {
     PY_ENV.UV_OFFLINE = '1'
   }
   const folder = modelsFolder()
-  update({ online, downloaded: await readDownloaded(), modelsFolder: folder, modelsFolderOk: folder ? modelsFolderReachable() : undefined })
+  update({ online, downloaded: await readDownloaded(), extras: await readExtras(), modelsFolder: folder, modelsFolderOk: folder ? modelsFolderReachable() : undefined })
 }
 
 export async function probeVersion() {
