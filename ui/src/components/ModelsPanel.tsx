@@ -134,8 +134,8 @@ function Variation({ model, about, onChat, onModelfile }: { model: OllamaModel; 
 
 /**
  * Where downloaded models are kept (models folder, helper/src/modelsFolder.ts):
- * this workspace, or one folder, on a drive if you like, that every copy of
- * Variable Machine on this Mac shares, so each model is downloaded once.
+ * one folder that every copy on this Mac shares, so each model is downloaded
+ * once: ~/variable-machine-models, or another (a drive); or each workspace.
  */
 function ModelsFolder() {
   const { status } = useHelperState()
@@ -164,7 +164,7 @@ function ModelsFolder() {
       >
         <input type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="/Volumes/your drive/variable-machine-models" aria-label="models folder" spellCheck={false} />
         <button type="submit" className="text-button" disabled={!path.trim()} title="This workspace's downloads move there, and every copy on this Mac uses it">
-          {path.trim() ? line : 'keep them in a folder every copy shares'}
+          {path.trim() ? line : 'keep them in another folder, on a drive if you like'}
         </button>
         {now && (
           <button type="button" className="text-button" onClick={() => void runCommand('models folder workspace')} title="The models in the folder stay there">

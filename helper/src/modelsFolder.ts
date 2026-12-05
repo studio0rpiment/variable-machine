@@ -6,11 +6,12 @@ import { print } from './hub.ts'
 import { spawnStreamed } from './run.ts'
 
 /**
- * Where downloaded models are kept. By default each copy of Variable Machine
- * keeps them in its own workspace (workspace/hf/hub for Hugging Face models,
- * workspace/tools for the ready-made tool models and Kandinsky). With a models
- * folder chosen, those two become links to the same folders there, so every
- * copy on this Mac (and a drive's worth of space) shares one download of each.
+ * Where downloaded models are kept: workspace/hf/hub for Hugging Face models,
+ * workspace/tools for the ready-made tool models and Kandinsky. Both are links
+ * to a models folder, so every copy on this Mac (Variable Machine, and each
+ * project's own copy) shares one download of each. The folder is
+ * ~/variable-machine-models unless another is chosen (a drive, with models
+ * folder <path>); models folder workspace keeps them in each copy instead.
  *
  * The choice is kept in ~/.variable-machine/settings.json, which every copy
  * reads; VARIABLE_MACHINE_MODELS overrides it for one run. Ollama's models are
@@ -37,10 +38,13 @@ function writeSettings(patch: { modelsFolder?: string }) {
   fs.writeFileSync(SETTINGS, JSON.stringify(next, null, 2) + '\n')
 }
 
-/** The chosen models folder, or undefined for the workspace. */
+/** The models folder every copy shares when none is chosen. */
+export const DEFAULT_FOLDER = path.join(os.homedir(), 'variable-machine-models')
+
+/** The models folder, or undefined when each copy keeps its own (models folder workspace). */
 export function modelsFolder(): string | undefined {
-  const f = process.env.VARIABLE_MACHINE_MODELS || readSettings().modelsFolder
-  return f ? path.resolve(f.replace(/^~(?=\/|$)/, os.homedir())) : undefined
+  const f = process.env.VARIABLE_MACHINE_MODELS || readSettings().modelsFolder || DEFAULT_FOLDER
+  return f === 'workspace' ? undefined : path.resolve(f.replace(/^~(?=\/|$)/, os.homedir()))
 }
 
 const isLink = (p: string) => fs.lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink() ?? false
@@ -81,14 +85,16 @@ export function asWorkspacePath(real: string): string | null {
 }
 
 /**
- * At startup: with a models folder chosen, make each shared workspace folder a
- * link to it, when that folder is missing or empty. One that already holds
- * models is left alone, with a line saying how to move them (models folder),
- * so a startup never moves gigabytes unasked.
+ * At startup: make each shared workspace folder a link to the models folder.
+ * One that already holds models has them moved in when that is only a rename
+ * (the folder on the same disk); otherwise it is left alone, with a line
+ * saying how to move them (models folder), so a startup never copies
+ * gigabytes unasked.
  */
-export function linkModelsFolder() {
+export async function linkModelsFolder() {
   const f = modelsFolder()
   if (!f) return
+  if (f === DEFAULT_FOLDER) fs.mkdirSync(f, { recursive: true })
   if (!fs.existsSync(f)) {
     print(`models folder ${f} isn't there (is the drive plugged in?): models already downloaded can't be used, and new ones can't be downloaded, until it is`)
     return
@@ -102,7 +108,8 @@ export function linkModelsFolder() {
       continue
     }
     if (entries(local).length) {
-      print(`workspace/${s} has models of its own. To move them into ${f}, so every copy shares them: models folder "${f}"`)
+      if (fs.statSync(local).dev === fs.statSync(dest).dev) await moveIn(f, s)
+      else print(`workspace/${s} has models of its own. To move them into ${f}, so every copy shares them: models folder "${f}"`)
       continue
     }
     if (fs.existsSync(local)) fs.rmdirSync(local)
@@ -170,35 +177,45 @@ export async function modelsCommand(args: string[]): Promise<boolean> {
       }
       continue
     }
-    // move this workspace's downloads in; one the folder already has stays aside, to trash or keep
-    const aside = path.join(WORKSPACE, 'models-already-shared', s)
-    for (const e of entries(local)) {
-      const from = path.join(local, e)
-      if (fs.existsSync(path.join(dest, e))) {
-        if (e === 'CACHEDIR.TAG' || e === 'version.txt' || e === '.locks') continue
-        fs.mkdirSync(aside, { recursive: true })
-        print(`${e} is already in ${dest}: this copy goes to workspace/models-already-shared/${s}/ (trash it when you're sure)`)
-        ok = (await mv(from, path.join(aside, e))) && ok
-      } else {
-        print(`moving workspace/${s}/${e} → ${dest}/`)
-        ok = (await mv(from, path.join(dest, e))) && ok
-      }
-    }
-    if (!ok) {
-      print(`not everything moved: workspace/${s} stays a folder of its own; run models folder "${f}" again`)
-      continue
-    }
-    // what's left are the cache's own bookkeeping files the folder already has
-    for (const e of entries(local)) fs.rmSync(path.join(local, e), { recursive: true, force: true })
-    if (fs.existsSync(local)) fs.rmdirSync(local)
-    fs.symlinkSync(dest, local)
-    print(`workspace/${s} → ${dest}`)
+    ok = (await moveIn(f, s)) && ok
   }
   return ok
 }
 
+/** Move this workspace's downloads in workspace/<s> into the models folder, then make it a link there. */
+async function moveIn(f: string, s: (typeof SHARED)[number]): Promise<boolean> {
+  const local = path.join(WORKSPACE, s)
+  const dest = path.join(f, s)
+  fs.mkdirSync(dest, { recursive: true })
+  let ok = true
+  // move this workspace's downloads in; one the folder already has stays aside, to trash or keep
+  const aside = path.join(WORKSPACE, 'models-already-shared', s)
+  for (const e of entries(local)) {
+    const from = path.join(local, e)
+    if (fs.existsSync(path.join(dest, e))) {
+      if (e === 'CACHEDIR.TAG' || e === 'version.txt' || e === '.locks') continue
+      fs.mkdirSync(aside, { recursive: true })
+      print(`${e} is already in ${dest}: this copy goes to workspace/models-already-shared/${s}/ (trash it when you're sure)`)
+      ok = (await mv(from, path.join(aside, e))) && ok
+    } else {
+      print(`moving workspace/${s}/${e} → ${dest}/`)
+      ok = (await mv(from, path.join(dest, e))) && ok
+    }
+  }
+  if (!ok) {
+    print(`not everything moved: workspace/${s} stays a folder of its own; run models folder "${f}" again`)
+    return false
+  }
+  // what's left are the cache's own bookkeeping files the folder already has
+  for (const e of entries(local)) fs.rmSync(path.join(local, e), { recursive: true, force: true })
+  if (fs.existsSync(local)) fs.rmdirSync(local)
+  fs.symlinkSync(dest, local)
+  print(`workspace/${s} → ${dest}`)
+  return true
+}
+
 async function backToWorkspace(now: string | undefined): Promise<boolean> {
-  writeSettings({})
+  writeSettings({ modelsFolder: 'workspace' })
   for (const s of SHARED) {
     const local = path.join(WORKSPACE, s)
     if (!isLink(local)) continue

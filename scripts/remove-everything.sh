@@ -59,6 +59,7 @@ echo "  2. the Ollama app"
 echo "  3. the Python tool uv and its downloads"
 echo "  4. Node.js, if it was installed from nodejs.org"
 echo "  5. the variable-machine folder itself: your datasets, adapters, chats and trained models"
+echo "  6. the models folder every copy shares: Kandinsky, SigLIP, the training bases"
 echo "Each step asks first. Answer y to remove it, or just press Return to keep it."
 [ $DRY -eq 1 ] && bold "Dry run: this only shows what would be removed."
 echo
@@ -131,13 +132,25 @@ fi
 # 5. the variable-machine folder: the app, its workspace (datasets, adapters, chats, trained models), node_modules, the Python environment
 bold "5. The variable-machine folder ($(size "$HERE"))"
 echo "   $HERE"
-echo "   The app and everything you made with it: datasets, adapters, trained models,"
-echo "   chat logs, and the base models downloaded for training (workspace/hf)."
+echo "   The app and everything you made with it: datasets, adapters, trained models"
+echo "   and chat logs. The downloaded models are in the models folder, step 6."
 [ -d "$HOME/.cache/huggingface" ] && echo "   (Hugging Face's own cache at ~/.cache/huggingface is not touched: other apps may use it.)"
 if ask "   Remove the variable-machine folder?"; then
   cd "$HOME" && to_trash "$HERE"
   REMOVED+=("the variable-machine folder")
 else KEPT+=("the variable-machine folder"); fi
+
+# 6. the models folder every copy shares (helper/src/modelsFolder.ts): ~/variable-machine-models, or the one chosen
+MODELS=$(sed -n 's/.*"modelsFolder": *"\(.*\)".*/\1/p' "$HOME/.variable-machine/settings.json" 2>/dev/null)
+[ -z "$MODELS" ] && MODELS="$HOME/variable-machine-models"
+if [ "$MODELS" != workspace ] && [ -d "$MODELS" ]; then
+  bold "6. The models folder ($(size "$MODELS"))"
+  echo "   $MODELS"
+  echo "   The downloaded models every copy on this Mac shares: Variable Machine,"
+  echo "   and the projects installed on their own (Latent Image, Dream Cards, the research engine)."
+  if ask "   Remove the models folder?"; then to_trash "$MODELS"; REMOVED+=("the models folder"); else KEPT+=("the models folder"); fi
+  echo
+fi
 
 echo
 bold "Done."

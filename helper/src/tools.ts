@@ -220,6 +220,38 @@ async function getEncoder(e: EncoderModel): Promise<boolean> {
   return true
 }
 
+/**
+ * The tools folder can be shared by every copy on this Mac (models folder), so
+ * two copies could download the same model into the same files at once. A
+ * download holds workspace/tools/<name>/.downloading, with its process id,
+ * while it runs; another copy waits for it instead of writing over it.
+ */
+const lockFile = (name: string) => path.join(WORKSPACE, 'tools', name, '.downloading')
+
+/** The process downloading a tool model now, if another one is. */
+export async function downloading(name: string): Promise<number | undefined> {
+  const pid = Number(await fs.readFile(lockFile(name), 'utf8').catch(() => ''))
+  if (!pid || pid === process.pid) return undefined
+  try {
+    process.kill(pid, 0)
+    return pid
+  } catch (err) {
+    // EPERM: alive, but not ours to signal; otherwise a copy that stopped mid-download left a stale lock
+    return (err as NodeJS.ErrnoException).code === 'EPERM' ? pid : undefined
+  }
+}
+
+async function locked(name: string, get: () => Promise<boolean>): Promise<boolean> {
+  if (await downloading(name)) return print(`${name} is being downloaded now by another copy that shares this models folder; wait for it to finish, then it is here for this copy too`), false
+  await fs.mkdir(path.dirname(lockFile(name)), { recursive: true })
+  await fs.writeFile(lockFile(name), String(process.pid))
+  try {
+    return await get()
+  } finally {
+    await fs.rm(lockFile(name), { force: true })
+  }
+}
+
 export async function modelCommand(args: string[]): Promise<boolean> {
   const [sub, name, ...rest] = args
   if (sub === 'list' && !name) {
@@ -231,13 +263,13 @@ export async function modelCommand(args: string[]): Promise<boolean> {
     return true
   }
   const t = name ? toolModel(name) : undefined
-  if (sub === 'get' && t && !rest.length) return get(t)
+  if (sub === 'get' && t && !rest.length) return locked(t.name, () => get(t))
   const s = name ? SEE_MODELS.find((x) => x.name === name) : undefined
-  if (sub === 'get' && s && !rest.length) return getSee(s)
+  if (sub === 'get' && s && !rest.length) return locked(s.name, () => getSee(s))
   const tr = name ? trackerModel(name) : undefined
-  if (sub === 'get' && tr && !rest.length) return getTracker(tr)
+  if (sub === 'get' && tr && !rest.length) return locked(tr.name, () => getTracker(tr))
   const e = name ? encoderModel(name) : undefined
-  if (sub === 'get' && e && !rest.length) return getEncoder(e)
+  if (sub === 'get' && e && !rest.length) return locked(e.name, () => getEncoder(e))
   if (sub === 'get' && name && !rest.length && HF_BASES.some((b) => b.id === name)) return getBase(name)
   print(`usage: model list | model get <${[...TOOL_MODELS, ...TRACKER_MODELS, ...SEE_MODELS, ...ENCODER_MODELS].map((x) => x.name).join('|')}> | model get <${HF_BASES.map((b) => b.id).join('|')}>`)
   return false

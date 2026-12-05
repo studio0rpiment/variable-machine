@@ -3,7 +3,7 @@ import path from 'node:path'
 import { WORKSPACE } from './config.ts'
 import { broadcast, print } from './hub.ts'
 import { runRecipe } from './pipeline.ts'
-import { encoderPresent } from './tools.ts'
+import { downloading, encoderPresent } from './tools.ts'
 import { IMAGE_EXT, encoderModel } from './shared/kinds.ts'
 import { PY_ENV, UV_DREAM } from './shared/recipes.ts'
 import { joinWords } from './shared/quote.ts'
@@ -82,6 +82,7 @@ function flags(words: string[], bare: string[] = []) {
 async function need(...names: string[]): Promise<boolean> {
   for (const name of names) {
     const k = encoderModel(name)!
+    if (!(await encoderPresent(k)) && (await downloading(name))) return print(`dream needs ${name}, which another copy sharing this models folder is downloading now; run this again once it has finished`), false
     if (!(await encoderPresent(k))) return print(`dream needs ${name} first: model get ${name} (${k.license}, about ${k.mb >= 1000 ? `${(k.mb / 1000).toFixed(1)} GB` : `${k.mb} MB`})`), false
   }
   return true

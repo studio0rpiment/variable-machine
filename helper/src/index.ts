@@ -20,8 +20,8 @@ import { keep, sweep } from './temporary.ts'
 import { addRunner, pageDone } from './pagerun.ts'
 import { gestureLive } from './gestures.ts'
 
-// with a models folder chosen, workspace/hf/hub and workspace/tools lead there (modelsFolder.ts)
-linkModelsFolder()
+// workspace/hf/hub and workspace/tools lead to the models folder every copy shares (modelsFolder.ts)
+await linkModelsFolder()
 for (const dir of WORKSPACE_DIRS) {
   try {
     fs.mkdirSync(path.join(WORKSPACE, dir), { recursive: true })
