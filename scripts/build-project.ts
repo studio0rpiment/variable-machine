@@ -66,8 +66,8 @@ const PROJECTS: Record<string, Project> = {
     folder: 'dream-cards',
     walkthroughs: 'dream,dream-trained',
     port: 4823,
-    // the dream cards draw with the latent image's Kandinsky, and can train a style on it
-    python: ['latent.py', 'dream.py'],
+    // the dream cards draw with the latent image's Kandinsky, and can train a style on it; SigLIP (mood.py) finds each card's words
+    python: ['latent.py', 'mood.py', 'dream.py'],
     imageTools: true,
     about: 'a dream installation: a deck of cards, a reading of each combination from your guide texts, and drawings of it; in the trained version you train the reader yourself',
   },
