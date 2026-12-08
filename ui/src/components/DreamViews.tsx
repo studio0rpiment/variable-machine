@@ -192,18 +192,31 @@ function TextsView() {
   const c = useDreamChoices()
   const [uploads, setUploads] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
+  /** what happened to each file of the last upload */
+  const [said, setSaid] = useState<string[]>([])
   const load = useCallback(() => void listDir('uploads').then((es) => setUploads(es.filter((e) => /\.(txt|md)$/.test(e.name)).map((e) => `uploads/${e.name}`))), [])
   useEffect(load, [load])
   useHelperEvent('workspace.changed', useCallback((e) => e.path.startsWith('uploads/') && load(), [load]))
   const upload = async (list: FileList | null) => {
     if (!list?.length) return
     setBusy(true)
+    const out: string[] = []
     for (const f of [...list]) {
       const safe = f.name.toLowerCase().replace(/[^\w.-]+/g, '-')
-      if (!/\.(txt|md)$/.test(safe)) continue
-      await fetch(`/api/workspace/upload?name=${encodeURIComponent(safe)}`, { method: 'POST', body: f })
-      if (!c.own.includes(`uploads/${safe}`)) toggleText('own', `uploads/${safe}`)
+      if (!/\.(txt|md)$/.test(safe)) {
+        out.push(say('projects.dream.view.notText', { file: f.name }))
+        continue
+      }
+      const r = await fetch(`/api/workspace/upload?name=${encodeURIComponent(safe)}`, { method: 'POST', body: f }).catch(() => null)
+      // 409: a file of that name is uploaded already, and is chosen as it is
+      if (!r || (!r.ok && r.status !== 409)) {
+        out.push(say('projects.dream.view.uploadFailed', { file: f.name }))
+        continue
+      }
+      out.push(r.status === 409 ? say('projects.dream.view.uploadedAlready', { file: safe }) : say('projects.dream.view.uploadedOne', { file: safe }))
+      if (!dreamChoices().own.includes(`uploads/${safe}`)) toggleText('own', `uploads/${safe}`)
     }
+    setSaid(out)
     setBusy(false)
     load()
   }
@@ -217,8 +230,14 @@ function TextsView() {
       </ul>
       <label className="text-button">
         {busy ? say('projects.dream.view.uploading') : say('projects.dream.view.uploadText')}
-        <input type="file" accept=".txt,.md,text/plain,text/markdown" multiple hidden onChange={(e) => void upload(e.target.files)} />
+        {/* any file can be chosen, so one that isn't plain text is answered rather than greyed out in the picker */}
+        <input type="file" multiple hidden onChange={(e) => void upload(e.target.files).then(() => (e.target.value = ''))} />
       </label>
+      {said.map((l) => (
+        <p key={l} className="label">
+          {l}
+        </p>
+      ))}
       {uploads.length > 0 && <p className="label label--muted">{say('projects.dream.view.uploaded', { files: uploads.map((u) => u.replace(/^uploads\//, '')).join(', ') })}</p>}
     </div>
   )
@@ -329,12 +348,18 @@ function RoomView({ trained }: { trained: boolean }) {
   const c = useDreamChoices()
   const latest = useWorkspaceJson<{ response: string }>(`dreams/${c.name}/latest.json`)
   const avg = useWorkspaceJson<{ drawings: number; combinations: number }>(`dreams/${c.name}/average.json`)
+  // the room shows the deck: until it is made, there is nothing to open
+  const deck = useWorkspaceJson<object>(`dreams/${c.name}/deck.json`)
   return (
     <div className="dream-view">
       <p className="label label--muted">{say('projects.dream.view.roomAbout')}</p>
-      <a className="text-link" href={`#room/${c.name}${trained ? '/trained' : ''}`} target="_blank" rel="noreferrer">
-        {say('projects.dream.open')}
-      </a>
+      {deck ? (
+        <a className="text-link" href={`#room/${c.name}${trained ? '/trained' : ''}`} target="_blank" rel="noreferrer">
+          {say('projects.dream.open')}
+        </a>
+      ) : (
+        <p className="label label--muted">{say('projects.dream.view.roomNoDeck')}</p>
+      )}
       {latest && <p className="label label--muted">{say('projects.dream.view.last', { path: latest.response })}</p>}
       {avg && (
         <figure className="dream-var dream-average">

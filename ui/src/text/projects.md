@@ -828,6 +828,26 @@ upload a text (.txt or .md)
 
 uploaded: {files}
 
+### Step view: one text uploaded
+`projects.dream.view.uploadedOne`
+
+{file}: uploaded, and added to the guide texts
+
+### Step view: a text uploaded before
+`projects.dream.view.uploadedAlready`
+
+{file}: uploaded already, and chosen. To change it, upload it under another name
+
+### Step view: a file that isn't plain text
+`projects.dream.view.notText`
+
+{file}: not a .txt or .md file, so not uploaded. In TextEdit: Format › Make Plain Text, then save it again
+
+### Step view: an upload that failed
+`projects.dream.view.uploadFailed`
+
+{file}: the upload failed; is the app still running in its Terminal window?
+
 ### Step view: pick a combination
 `projects.dream.view.pick`
 
@@ -897,6 +917,11 @@ no language model
 `projects.dream.view.page`
 
 open its page
+
+### Step view: the room, before the deck is made
+`projects.dream.view.roomNoDeck`
+
+The room opens once the deck is made (the deck step): it shows the deck's cards.
 
 ### Step view: the room
 `projects.dream.view.roomAbout`
@@ -1240,7 +1265,7 @@ another dream
 ### When the room has nothing to show
 `projects.dream.none`
 
-no dream installation called {name}: make its deck on the projects tab first
+no dream installation called {name} yet: the room opens once its deck is made, at the deck step
 
 ### Under the reading
 `projects.dream.note`
