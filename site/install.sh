@@ -18,6 +18,13 @@
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s research
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream
 #
+# To put it somewhere else, on a drive for example, add --into and the folder to
+# put it in. Quote a path with spaces. The next install or update goes to the same
+# place without --into:
+#
+#   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s -- --into "/Volumes/My Drive"
+#   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream --into "/Volumes/My Drive"
+#
 # Why not just the zip: macOS won't open a script downloaded in a browser unless
 # Apple has signed it. Files that curl downloads aren't marked as downloaded, so
 # macOS opens them, and the app is made on this Mac, so it opens too.
@@ -31,14 +38,27 @@ main() {
   # The Applications folder; on a Mac where this user can't write there (not an
   # administrator), the Applications folder in their home folder.
   if [ -w /Applications ]; then APPS=/Applications; else APPS="$HOME/Applications"; fi
+  # The words after bash -s: a project's name, and --into <folder>, in either order
+  PROJECT=""
+  INTO=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --into) [ $# -ge 2 ] && [ -n "$2" ] || { printf '\n\033[31m✗ --into needs a folder after it.\033[0m\n  For example: --into "/Volumes/My Drive"\n'; exit 1; }
+        INTO="$2"; shift 2 ;;
+      --into=*) INTO="${1#--into=}"; shift ;;
+      --) shift ;;
+      *) [ -z "$PROJECT" ] || { printf '\n\033[31m✗ One project at a time: %s or %s.\033[0m\n' "$PROJECT" "$1"; exit 1; }
+        PROJECT="$1"; shift ;;
+    esac
+  done
   # The app to make: Variable Machine, or one project's
   # FOLDER is the project's copy: its zip on a release (latent-image-v0.5.5.zip) and its folder
-  case "${1:-}" in
+  case "$PROJECT" in
     "") NAME="Variable Machine"; FOLDER="" ;;
     latent) NAME="Latent Image"; FOLDER="latent-image" ;;
     research) NAME="Transversal Research Engine"; FOLDER="transversal-research-engine" ;;
     dream) NAME="Dream Cards"; FOLDER="dream-cards" ;;
-    *) printf '\n\033[31m✗ There is no project called %s here.\033[0m\n  Try latent, research or dream, or nothing for all of Variable Machine.\n' "$1"; exit 1 ;;
+    *) printf '\n\033[31m✗ There is no project called %s here.\033[0m\n  Try latent, research or dream, or nothing for all of Variable Machine.\n' "$PROJECT"; exit 1 ;;
   esac
 
   bold() { printf '\033[1m%s\033[0m\n' "$1"; }
@@ -61,6 +81,21 @@ main() {
   [ "${MACOS%%.*}" -ge 14 ] \
     || stop "macOS $MACOS is too old." "$NAME needs macOS 14 (Sonoma) or later: Apple menu → System Settings → General → Software Update."
 
+  # ---- where it goes ----
+  # --into is remembered, one file a copy, so the next install or update goes to the same place without it.
+  PLACES="$HOME/.variable-machine/installed"
+  if [ -n "$INTO" ]; then
+    case "$INTO" in "~") INTO="$HOME" ;; "~/"*) INTO="$HOME/${INTO#\~/}" ;; /*) ;; *) INTO="$PWD/$INTO" ;; esac
+    INTO="${INTO%/}"
+    [ -d "$INTO" ] || stop "There is no folder $INTO." "Is the drive plugged in? Make the folder first, or choose another."
+    [ -w "$INTO" ] || stop "$INTO can't be written to." "Choose a folder of your own, or a drive you can write to."
+    # A drive formatted for Windows as well (exFAT, FAT) can't hold the links a copy makes (to its models folder,
+    # in its Python): say so now rather than fail halfway.
+    MNT="$(df -P "$INTO" | awk 'NR==2{for(i=6;i<=NF;i++) printf "%s%s",$i,(i<NF?" ":"")}')"
+    FS="$(mount | grep -F " on $MNT (" | sed 's/.* (\([^,)]*\).*/\1/' | head -1)"
+    case "$FS" in exfat|msdos|ntfs) stop "$MNT is formatted $FS, for Windows as well as Macs." "$NAME needs a drive formatted for Macs (APFS or Mac OS Extended): choose another folder, or reformat the drive in Disk Utility (which erases it)." ;; esac
+  fi
+
   # ---- the newest release ----
   bold "1. Finding the newest release"
   if [ -n "${VARIABLE_MACHINE_TAG:-}" ]; then
@@ -75,18 +110,31 @@ main() {
   # a project's own copy, if this release has one
   ZIP_URL=""
   [ -n "$FOLDER" ] && ZIP_URL="$(printf '%s\n' "$ZIPS" | grep "/$FOLDER-[^/]*\.zip$" | head -1)"
+  # The copy's folder: inside --into; else where the last install put it; else in the home folder.
+  # (A --into that already ends in the copy's own folder name is that folder.)
+  place() {
+    if [ -n "$INTO" ]; then
+      case "$INTO" in */"$1") printf '%s' "$INTO" ;; *) printf '%s/%s' "$INTO" "$1" ;; esac
+    elif [ -n "${VARIABLE_MACHINE_HOME:-}" ]; then printf '%s' "$VARIABLE_MACHINE_HOME"
+    elif [ -s "$PLACES/$1" ]; then cat "$PLACES/$1"
+    else printf '%s/%s' "$HOME" "$1"
+    fi
+  }
   if [ -n "$ZIP_URL" ]; then
-    DEST="${VARIABLE_MACHINE_HOME:-$HOME/$FOLDER}"
+    DEST="$(place "$FOLDER")"
+    PLACE_FILE="$PLACES/$FOLDER"
     LAUNCHER="$NAME.command"
   else
     # Variable Machine: its zip on the release, else GitHub's source zip
     ZIP_URL="$(printf '%s\n' "$ZIPS" | grep "/variable-machine-[^/]*\.zip$" | head -1)"
     [ -n "$ZIP_URL" ] || ZIP_URL="https://github.com/$REPO/archive/refs/tags/$TAG.zip"
-    DEST="${VARIABLE_MACHINE_HOME:-$HOME/variable-machine}"
+    DEST="$(place variable-machine)"
+    PLACE_FILE="$PLACES/variable-machine"
     LAUNCHER="Variable Machine.command"
     [ -n "$FOLDER" ] && say "  $TAG has no copy of $NAME on its own yet: installing Variable Machine, opened only on $NAME."
   fi
-  say "  $TAG"
+  say "  $TAG, into $DEST"
+  [ -d "$(dirname "$DEST")" ] || stop "$(dirname "$DEST") isn't there." "Is the drive plugged in? Paste the line again with --into and the folder it should go in."
   echo
   # The app carries the version in its name (Variable Machine 0.5.0), so it is clear which one is installed.
   VERSION="${TAG#v}"
@@ -114,6 +162,7 @@ main() {
     run mv "$SRC" "$DEST" || stop "It couldn't be put in $DEST."
   fi
   echo "$TAG" > "$DEST/.vm-version"
+  mkdir -p "$PLACES" && printf '%s\n' "$DEST" > "$PLACE_FILE"
   echo
 
   # ---- the app ----
@@ -124,8 +173,13 @@ main() {
   rm -rf "$APP" "$APPS/$NAME.app" "$APPS/$NAME "[0-9]*.app
   # an app left in the home folder's Applications by an earlier install
   [ "$APPS" = /Applications ] && rm -rf "$HOME/Applications/$NAME.app" "$HOME/Applications/$NAME "[0-9]*.app
-  # The app opens the launcher in Terminal, where its progress and messages can be read.
-  run osacompile -o "$APP" -e "do shell script \"open -a Terminal \" & quoted form of \"$DEST/$NAME.command\"" \
+  # The app opens the launcher in Terminal, where its progress and messages can be read;
+  # if the launcher isn't there (a drive not plugged in), it says where it looked.
+  run osacompile -o "$APP" \
+    -e "set launcher to \"$DEST/$NAME.command\"" \
+    -e "try" -e "do shell script \"test -e \" & quoted form of launcher" \
+    -e "on error" -e "display dialog \"$NAME isn't where it was installed: \" & launcher & \". If it is on a drive, plug the drive in.\" buttons {\"OK\"} default button 1 with title \"$NAME\"" -e "return" -e "end try" \
+    -e "do shell script \"open -a Terminal \" & quoted form of launcher" \
     || stop "The app couldn't be made." "You can still start it: in Finder, open $DEST and double-click $NAME.command."
   if [ -f "$DEST/scripts/app-icon.icns" ]; then
     cp "$DEST/scripts/app-icon.icns" "$APP/Contents/Resources/applet.icns"

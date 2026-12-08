@@ -23,6 +23,8 @@ curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash
 
 It downloads the newest release into `~/variable-machine`, makes a **Variable Machine** app in Applications, and opens it ([the script](site/install.sh)). The app opens a Terminal window, checks your Mac, and tells you plainly if Ollama or Node is missing. The first time it also installs uv (which runs training) and what the app uses, which takes a few minutes. Then it starts Ollama and the app and opens http://localhost:4817 in your browser. Every command it runs is shown with ▸ in front.
 
+To put it somewhere else, on a drive for example, add `--into` and the folder to put it in: `curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s -- --into "/Volumes/My Drive"` (or `curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream --into "/Volumes/My Drive"` for one project). The place is remembered, so updates go there too. The drive needs to be formatted for Macs (APFS or Mac OS Extended); the installer says so if it isn't.
+
 **Why not the zip?** macOS won't open a script downloaded in a browser unless Apple has signed it ("Apple could not verify …"; on macOS 26 there is no way past it). curl downloads aren't marked as downloaded, and the app is made on your own Mac, so macOS opens both.
 
 **Next time,** open **Variable Machine** like any other app (cmd-space, type *Variable Machine*); you can drag it to the Dock. **To stop it,** close its Terminal window (or press ctrl-C in it). Variants you made on the Modelfile tab and didn't keep are cleared away when it stops. **To update it,** paste the same line again: your workspace (datasets, sets, adapters, models) stays as it is.
