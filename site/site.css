@@ -40,6 +40,13 @@ strong { font-weight: 600; }
 .cmd code::before { content: '▸ '; color: var(--muted); }
 .copy { font: inherit; font-size: 0.75rem; color: var(--act); background: none; border: 0; cursor: pointer; padding: 0 0.25rem; }
 .copy:hover { background: var(--wash); }
+.where { margin: -0.5rem 0 1rem; padding: 0.5rem 0.8rem 0.6rem; border: 1px dashed var(--muted); display: grid; gap: 0.25rem; font-size: 0.8rem; }
+.where legend { padding: 0 0.25rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.75rem; }
+.where label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; cursor: pointer; }
+.where input[type="radio"] { accent-color: var(--act); margin: 0; }
+.where__path { flex: 1; min-width: 12rem; font: inherit; color: var(--line); background: none; border: 0; border-bottom: 1px solid var(--muted); padding: 0.15rem 0; }
+.where__path:focus { outline: none; border-bottom-color: var(--act); }
+.where .note { margin: 0.25rem 0 0; }
 code { font-family: var(--font); }
 p code, li code { color: var(--line); background: color-mix(in srgb, var(--line) 8%, transparent); padding: 0 0.25rem; }
 .steps { list-style: none; padding: 0; counter-reset: step; }

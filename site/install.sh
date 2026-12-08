@@ -25,6 +25,10 @@
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s -- --into "/Volumes/My Drive"
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream --into "/Volumes/My Drive"
 #
+# Or --choose, to pick the folder in the Mac's own folder chooser when it runs:
+#
+#   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream --choose
+#
 # Why not just the zip: macOS won't open a script downloaded in a browser unless
 # Apple has signed it. Files that curl downloads aren't marked as downloaded, so
 # macOS opens them, and the app is made on this Mac, so it opens too.
@@ -41,11 +45,13 @@ main() {
   # The words after bash -s: a project's name, and --into <folder>, in either order
   PROJECT=""
   INTO=""
+  CHOOSE=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --into) [ $# -ge 2 ] && [ -n "$2" ] || { printf '\n\033[31m✗ --into needs a folder after it.\033[0m\n  For example: --into "/Volumes/My Drive"\n'; exit 1; }
         INTO="$2"; shift 2 ;;
       --into=*) INTO="${1#--into=}"; shift ;;
+      --choose) CHOOSE=1; shift ;;
       --) shift ;;
       *) [ -z "$PROJECT" ] || { printf '\n\033[31m✗ One project at a time: %s or %s.\033[0m\n' "$PROJECT" "$1"; exit 1; }
         PROJECT="$1"; shift ;;
@@ -84,6 +90,14 @@ main() {
   # ---- where it goes ----
   # --into is remembered, one file a copy, so the next install or update goes to the same place without it.
   PLACES="$HOME/.variable-machine/installed"
+  if [ -n "$CHOOSE" ] && [ -z "$INTO" ]; then
+    say "  Choose the folder to put $NAME in, in the window that opened."
+    # The chooser opens over Terminal, the app in front, so it isn't hidden behind it.
+    INTO="$(osascript -e "tell application (path to frontmost application as text) to POSIX path of (choose folder with prompt \"Where should $NAME go? A folder named ${FOLDER:-variable-machine} is made in it.\" default location (path to home folder))" 2>/dev/null)" \
+      || stop "No folder was chosen." "Paste the line again to choose one, or leave out --choose to put it in your home folder."
+    say "  $INTO"
+    echo
+  fi
   if [ -n "$INTO" ]; then
     case "$INTO" in "~") INTO="$HOME" ;; "~/"*) INTO="$HOME/${INTO#\~/}" ;; /*) ;; *) INTO="$PWD/$INTO" ;; esac
     INTO="${INTO%/}"
