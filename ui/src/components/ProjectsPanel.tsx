@@ -1246,6 +1246,15 @@ function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research
   const measured = last(h.outputs.filter((o) => o.items?.some((i) => i.tool === 'latent')))
   const holds = (ok: boolean) => (ok ? say('projects.latent.stable') : say('projects.latent.unstable'))
 
+  // Mawazo (Radhia Adam): steer with a Modelfile, then rows written by hand → adapter → model → zip to hand in; the names are the walkthrough's
+  const inOllama = (m: string) => h.ollama.some((x) => x.name === m || x.name === `${m}:latest`)
+  const mzSet = h.data.find((d) => d.folder === 'mawazo-rows')
+  const mzRows = mzSet ? mzSet.counts.train + mzSet.counts.valid : 0
+  const mzAdapter = h.adapters.find((a) => a.folder === 'mawazo-rows-360m')
+  const mzExported = h.models.some((m) => m.adapter === 'mawazo-rows-360m')
+  const mzPrefs = h.data.find((d) => d.folder === 'mawazo-rows-360m-prefs')
+  const mzPairs = mzPrefs ? mzPrefs.counts.train + mzPrefs.counts.valid : 0
+
   return [
     {
       id: 'dream',
@@ -1437,6 +1446,45 @@ function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research
         { name: say('projects.voice.export'), tab: 'adapters', commands: [joinWords(['export', voiceAdapter])], done: h.models.some((m) => voiceAdapters.some((a) => a.folder === m.adapter)) },
       ],
       voice: voiceRoute(h, voice),
+    },
+    {
+      id: 'mawazo',
+      title: say('projects.mawazo.title'),
+      does: say('projects.mawazo.does'),
+      get: say('projects.mawazo.get'),
+      limits: say('projects.mawazo.limits'),
+      steps: [
+        { name: say('projects.mawazo.modelfile'), tab: 'modelfile', commands: [joinWords(['ollama', 'create', 'mawazo-words', '-f', 'workspace/modelfiles/mawazo-words.Modelfile'])], done: inOllama('mawazo-words'), fill: { modelfile: { base: 'smollm2:360m' } } },
+        { name: say('projects.mawazo.compare'), tab: 'chat', commands: [], done: inOllama('mawazo-words') && h.chatLogs > 0, fill: { chat: { models: ['smollm2:360m', 'mawazo-words'] } } },
+        {
+          name: say('projects.mawazo.rows'),
+          tab: 'data',
+          commands: [joinWords(['data', 'new', 'mawazo-rows']), `data append mawazo-rows '<row json>' --source corrections`],
+          done: mzRows >= KEEP.voice,
+          result: say('projects.voice.mode.rows', { n: mzRows, target: KEEP.voice }),
+          fill: mzSet ? { data: { pick: 'mawazo-rows' } } : { data: { pick: 'new', newName: 'mawazo-rows' } },
+        },
+        { name: say('projects.mawazo.split'), tab: 'data', commands: [joinWords(['data', 'split', 'mawazo-rows', '--valid', '0.15'])], done: !!mzSet?.split && mzSet.counts.valid >= 4 },
+        { name: say('projects.mawazo.train'), tab: 'train', commands: [joinWords(['train', 'mawazo-rows-360m', '--data', 'mawazo-rows', '--base', SMALL])], done: !!mzAdapter, fill: { train: { data: 'mawazo-rows', name: 'mawazo-rows-360m', base: SMALL } } },
+        { name: say('projects.mawazo.export'), tab: 'adapters', commands: [joinWords(['export', 'mawazo-rows-360m', '--name', 'mawazo'])], done: mzExported },
+        { name: say('projects.mawazo.pick'), tab: 'chat', commands: [], done: mzPairs > 0, fill: { chat: { models: ['mawazo-words', 'mawazo'] } } },
+        {
+          name: say('projects.mawazo.pairs'),
+          tab: 'data',
+          commands: [joinWords(['data', 'new', 'mawazo-rows-360m-prefs', '--format', 'preference']), joinWords(['data', 'split', 'mawazo-rows-360m-prefs', '--valid', '0.2'])],
+          done: mzPairs >= PAIRS && !!mzPrefs?.counts.valid,
+          result: say('projects.voice.mode.pairCount', { n: mzPairs, target: PAIRS }),
+          fill: mzPrefs ? { data: { pick: 'mawazo-rows-360m-prefs' } } : { data: { pick: 'new', newName: 'mawazo-rows-360m-prefs' } },
+        },
+        {
+          name: say('projects.mawazo.prefer'),
+          tab: 'prefer',
+          commands: [joinWords(['prefer', 'mawazo-rows-360m-prefs-dpo', '--data', 'mawazo-rows-360m-prefs', '--model', 'workspace/fused/mawazo-rows-360m']), joinWords(['export', 'mawazo-rows-360m-prefs-dpo', '--name', 'mawazo-dpo'])],
+          done: h.models.some((m) => m.adapter === 'mawazo-rows-360m-prefs-dpo'),
+          fill: { prefer: { data: 'mawazo-rows-360m-prefs', model: 'workspace/fused/mawazo-rows-360m' } },
+        },
+        { name: say('projects.mawazo.handIn'), tab: 'share', commands: [joinWords(['zip', 'fused/mawazo-rows-360m'])], done: h.zips.includes('fused-mawazo-rows-360m.zip'), result: say('projects.mawazo.modelfileNote') },
+      ],
     },
     {
       id: 'research',

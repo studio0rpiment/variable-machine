@@ -1595,6 +1595,83 @@ train on the rows
 
 export it, and talk to it in Chat
 
+## Mawazo
+
+### Name
+`projects.mawazo.title`
+
+mawazo · a guide that asks back
+
+### What it does
+`projects.mawazo.does`
+
+Radhia Adam's model for Mawazo, a website and desktop widget for finding ideas when you are stuck. It asks one question back, offers three numbered directions, and turns the direction picked into image-search terms. Steered first with a Modelfile, then trained on rows you write yourself.
+
+### What you end up with
+`projects.mawazo.get`
+
+“mawazo”, a model of your own in Ollama that the widget calls at http://localhost:11434/api/chat, and a zip of it to hand in
+
+### What it can't do
+`projects.mawazo.limits`
+
+The widget, the website and the image search are outside Variable Machine: the Mawazo walkthrough has the code that calls the model, and how someone grading it runs it. Steps 7 to 9 are optional. The package command refuses a model trained by imitating, so the hand-in is the zip and a Modelfile.
+
+### Step: Modelfile
+`projects.mawazo.modelfile`
+
+steer: describe Mawazo in a Modelfile on smollm2:360m and make the variant “mawazo-words”
+
+### Step: compare
+`projects.mawazo.compare`
+
+ask the base and “mawazo-words” the same thing in Chat; steering changes what the model is told, not the model
+
+### Step: rows
+`projects.mawazo.rows`
+
+train: write about 100 rows yourself: half asking one question back, a quarter offering three directions, a quarter answering “search terms: …” with five terms
+
+### Step: split
+`projects.mawazo.split`
+
+set some rows aside to test with: at least 4, so with fewer than about 27 rows, set aside 0.2 instead of 0.15
+
+### Step: train
+`projects.mawazo.train`
+
+train on your rows
+
+### Step: export
+`projects.mawazo.export`
+
+export it into Ollama as “mawazo”, and talk to it in Chat
+
+### Step: pick
+`projects.mawazo.pick`
+
+optional, lean toward better: put “mawazo” beside another model in Chat and pick the better answer, again and again
+
+### Step: pairs
+`projects.mawazo.pairs`
+
+optional: turn the picks into pairs, then split them
+
+### Step: prefer
+`projects.mawazo.prefer`
+
+optional: prefer, starting from your trained model, then export it as “mawazo-dpo”
+
+### Step: hand in
+`projects.mawazo.handIn`
+
+zip the trained model to hand in
+
+### Hand-in note
+`projects.mawazo.modelfileNote`
+
+Copy workspace/modelfiles/mawazo.Modelfile beside the zip as “Modelfile”, and change its FROM line to “FROM ./mawazo-rows-360m”. Hand in the zip, the Modelfile and your rows.
+
 ## Research bot
 
 ### Name
