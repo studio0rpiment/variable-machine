@@ -1,12 +1,12 @@
 /**
  * A project's own copy, made by scripts/build-project.ts: the research bot, the
- * latent image or the dream cards on its own, to share. Its helper answers the
+ * latent image, the dream cards or Mawazo's model on its own, to share. Its helper answers the
  * shared commands (files, ollama, data, train, export, package, model, zip…) and
  * its own project's; the other projects' and cards' commands aren't offered.
  * The build sets VM_BUILT_FOR; in Variable Machine it is unset, and every
  * command is there.
  */
-export const BUILT_FOR = process.env.VM_BUILT_FOR as 'research' | 'latent' | 'dream' | undefined
+export const BUILT_FOR = process.env.VM_BUILT_FOR as 'research' | 'latent' | 'dream' | 'mawazo' | undefined
 
 /** Commands that belong to a project or card, with the project copies that keep them. */
 const BELONGS: Record<string, string[]> = {

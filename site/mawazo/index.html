@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mawazo</title>
+<meta name="description" content="The model behind Mawazo, a desktop widget and a website that help creative people find ideas when they are stuck: a small language model, running on your own Mac in Ollama, steered and trained to ask back, offer directions and give image-search terms.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<meta property="og:title" content="Mawazo">
+<meta property="og:description" content="Make the model behind a widget that asks back: steered and trained on your own Mac.">
+<meta property="og:image" content="https://variablemachine.orpiment.studio/mawazo/mawazo.png">
+</head>
+<body data-zip="mawazo">
+<section class="project-top">
+  <img src="/mawazo/mawazo.png" alt="Mawazo's page: the route from a model and your words through the Modelfile, the rows and training to an exported model, which Mawazo, outside Variable Machine, calls; the steps numbered and the decisions below.">
+</section>
+<main>
+  <h1>Mawazo</h1>
+  <p class="lead"><em>Mawazo</em> is Swahili for thoughts or ideas. It helps creative people find ideas when they are stuck, in two parts: a desktop widget, an assistant "like a Siri" that talks an idea through, and a website that searches for imagery. Both use one model: a small language model that runs on the person's own computer, in Ollama. This makes that model. You steer it (tell it how to behave, in words) and, if you choose, train it (change it with exchanges you write), so that it asks one question back, offers three directions, and turns a chosen direction into image-search terms for the website.</p>
+
+  <p><strong>Install <span class="version">v0.5.4</span>:</strong> open Terminal (cmd-space, type <em>Terminal</em>, press Return), paste this line and press Return. Install Ollama and Node first: <a href="#start">what you need</a>.</p>
+  <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s mawazo</code><button class="copy" type="button">copy</button></div>
+  <div class="actions">
+    <a class="button button--main" id="download" href="https://github.com/studio0rpiment/variable-machine/releases">Download <span class="version">v0.5.4</span> (zip<span class="size"></span>)</a>
+    <a class="button" href="/">Variable Machine</a>
+    <a class="button" href="https://github.com/studio0rpiment/variable-machine">The code on GitHub</a>
+  </div>
+  <p class="note">Free for teaching, study and personal use (<a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial</a>). It runs entirely on your own Mac: the ideas typed into the model stay there.</p>
+
+  <h2 id="start">Start here</h2>
+  <p><strong>You need:</strong> a Mac with Apple Silicon (M1 or later), 16 GB of memory or more, and macOS 14 or later. The model to steer, <code>smollm2:360m</code>, is 0.7 GB; training adds about 2 GB more.</p>
+  <ol class="steps">
+    <li><div>
+      <strong>Install two things</strong> <span class="muted">(once)</span>
+      <ul>
+        <li><strong>Ollama</strong>, which runs the model, here and for the widget: download it from <a href="https://ollama.com/download">ollama.com</a> and install it.</li>
+        <li><strong>Node 22 or newer</strong>, which runs the app: download the LTS installer from <a href="https://nodejs.org">nodejs.org</a> and open it.</li>
+      </ul>
+    </div></li>
+    <li><div>
+      <strong>Paste one line into Terminal</strong>
+      <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s mawazo</code><button class="copy" type="button">copy</button></div>
+      <p>It downloads Mawazo into a <code>mawazo</code> folder in your home folder, makes a <strong>Mawazo</strong> app in Applications, and opens it. The first time it installs the training tools (Python and MLX), which takes a few minutes. Then it opens <code>http://localhost:4824</code> in your browser. <a href="/install.sh">Read the install script</a>. To put it somewhere else, on a drive for example, choose <em>where it goes</em> under the line at the top: a folder you choose in the Mac's folder chooser when it installs (<code>--choose</code>), or one you name (<code>--into</code>). Updates go to the same place. The drive needs to be formatted for Macs (APFS or Mac OS Extended).</p>
+      <p><strong>Next time,</strong> open <strong>Mawazo</strong> like any other app. <strong>To stop it,</strong> close its Terminal window. <strong>To update it,</strong> paste the same line again: your rows and models stay as they are.</p>
+    </div></li>
+    <li><div>
+      <strong>Make your decisions</strong>
+      <p>The page is the route, drawn as a map, with the decisions under it: how the model changes, the model to start from, what the rows teach, where Mawazo runs, and what to hand in. Each step shows the command it runs.</p>
+    </div></li>
+  </ol>
+
+  <h2>Three names</h2>
+  <dl class="tabs">
+    <dt>the model</dt><dd>Mawazo's language model, made here. It runs in Ollama on the person's own computer, so it costs nothing per question, answers at once, and keeps unfinished ideas off the internet.</dd>
+    <dt>the widget</dt><dd>Mawazo's desktop assistant. It sends what the person types to the model and shows the reply. It is built outside Variable Machine; the page tries the model the way the widget will, and gives the widget's code for the call.</dd>
+    <dt>the website</dt><dd>Mawazo's site, with its image search. It can ask the model for search terms. The image search itself is not a model.</dd>
+  </dl>
+
+  <h2>Three ways to change the model</h2>
+  <dl class="tabs">
+    <dt>change with words</dt><dd>A Modelfile: instructions and one example exchange, given before every answer. The model's numbers don't change. About 15 minutes.</dd>
+    <dt>imitate</dt><dd>Train on about 100 short exchanges you write in Mawazo's voice: a question back, then three directions. The model's numbers learn the form. A few hours of writing; training takes minutes.</dd>
+    <dt>imitate, then lean toward better</dt><dd>As imitate, then pick the better of two answers in Chat, 30 times or more, and train the model toward the ones you picked.</dd>
+  </dl>
+  <p>Every way starts by steering, so you can compare: the steered model against the original, then the trained one against the steered one. Whichever you stop at is the model the widget uses.</p>
+
+  <h2>What you end up with</h2>
+  <p>Mawazo's model in Ollama on your Mac, which the widget calls at <code>http://localhost:11434/api/chat</code> and the website can too; the widget's code for that call; and what to hand in so someone else can run the model: a zip and a Modelfile, or the Modelfile alone if you steered it.</p>
+
+  <h2>What it can't do</h2>
+  <p>It doesn't make the widget or the website: those are Mawazo itself, built outside Variable Machine. It makes the model they use. A small model asks good questions back only as often as its rows show it; with too few rows it copies them. A website on the web reaches the visitor's own Ollama only once the visitor allows the site's address.</p>
+
+  <h2>Part of Variable Machine</h2>
+  <p>Mawazo is one project from <a href="/">Variable Machine</a>, on its own: the same walkthrough, with only what this project uses. It runs on its own port, so it can run beside Variable Machine, and keeps its own workspace. The other projects:</p>
+  <div class="projects">
+    <a href="/transversal-research-engine/"><strong>Transversal Research Engine</strong><span>searches the humanities, the sciences and technology together</span></a>
+    <a href="/latent-image/"><strong>Latent Image</strong><span>the picture a set of pictures holds without any one of them showing it</span></a>
+    <a href="/dream-cards/"><strong>Dream Cards</strong><span>a dream installation: sixteen cards, a reading and drawings of each combination</span></a>
+  </div>
+
+  <h2>Removing it</h2>
+  <p>Drag the <code>mawazo</code> folder in your home folder, and the <strong>Mawazo</strong> app in Applications, to the Trash. The models it downloaded are in <code>variable-machine-models</code> in your home folder, shared with Variable Machine and the other projects; drag it to the Trash too if nothing else uses it. A model you exported stays in Ollama until you remove it there (<code>ollama rm mawazo</code>). Ollama and Node stay, for anything else that uses them.</p>
+
+  <footer>
+    <p>Mawazo, from Variable Machine, by <a href="https://orpiment.studio">Studio Orpiment</a> · Kevin Patton. Code: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a>; commercial use by license. Documents: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. SmolLM2: Apache 2.0.</p>
+  </footer>
+</main>
+<script src="/project.js"></script>
+<script src="/where.js"></script>
+</body>
+</html>

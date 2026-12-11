@@ -1,9 +1,9 @@
 /**
  * A project's own copy, to share: the Transversal Research Engine (the research bot), the latent
- * image or the dream cards, without the rest of Variable Machine.
+ * image, the dream cards or Mawazo's model, without the rest of Variable Machine.
  *
  *   npm run build:project -- latent          one project
- *   npm run build:project -- all             all three
+ *   npm run build:project -- all             all four
  *
  * Each goes into dist/<folder>/ and dist/<folder>-<version>.zip:
  *
@@ -70,6 +70,16 @@ const PROJECTS: Record<string, Project> = {
     python: ['latent.py', 'mood.py', 'dream.py'],
     imageTools: true,
     about: 'a dream installation: a deck of cards, a reading of each combination from your guide texts, and drawings of it; in the trained version you train the reader yourself',
+  },
+  mawazo: {
+    name: 'Mawazo',
+    folder: 'mawazo',
+    walkthroughs: 'mawazo',
+    port: 4824,
+    // steering, training and preference training are all shared Python
+    python: [],
+    imageTools: false,
+    about: "makes the model behind Mawazo, a desktop widget and a website that help creative people find ideas when they are stuck: a small language model, running in Ollama on the person's own computer, steered and trained to ask one question back, offer three directions, and give the website image-search terms",
   },
 }
 
