@@ -361,7 +361,8 @@ export default function ModelsPanel({ onChat, onModelfile }: Props) {
   const variationsOf = (tag: string) => models.filter((m) => !inLibrary(m.name) && rootOf(m)?.tag === tag)
   const others = models.filter((m) => !inLibrary(m.name) && !rootOf(m))
   const featured = OLLAMA_LIBRARY.filter((l) => l.featured)
-  const rest = OLLAMA_LIBRARY.filter((l) => !l.featured)
+  const rest = OLLAMA_LIBRARY.filter((l) => !l.featured && !l.large)
+  const large = [...OLLAMA_LIBRARY.filter((l) => l.large), ...BIG_LIBRARY]
 
   /** A library model's card: pulled (with what it can do) or not yet (with the pull command), plus its variations. */
   const card = (l: LibraryModel) => {
@@ -433,6 +434,7 @@ export default function ModelsPanel({ onChat, onModelfile }: Props) {
           <span className="label label--muted">
             {l.license} (listed){heavy ? ' · heavy on a 16GB Mac: better on an instructor machine' : ''}
             {l.get && SEE_MODELS.some((x) => x.name === l.get) ? ` · about ${SEE_MODELS.find((x) => x.name === l.get)?.mb} MB · not in Ollama's library, so it is downloaded as two files and made with ollama create` : ''}
+            {l.large ? ` · about ${l.large.gb} GB to download · needs a Mac with ${l.large.memoryGB} GB of memory${(status?.tier ?? '16') === '16' ? ', more than this one has' : ''}` : ''}
             {l.get && BIG_MODELS.some((x) => x.name === l.get) ? ((b) => ` · about ${b.gb} GB to download · needs a Mac with ${b.memoryGB} GB of memory${(status?.tier ?? '16') === '16' ? ', more than this one has' : ''} · two files from Hugging Face, made with ollama create`)(BIG_MODELS.find((x) => x.name === l.get)!) : ''}
           </span>
         )}
@@ -477,9 +479,9 @@ export default function ModelsPanel({ onChat, onModelfile }: Props) {
 
       <h2 className="panel__title label">large · for a Mac with 32 GB or more</h2>
       <p className="models-intro">
-        A much bigger model, shrunk to fit: the teacher that writes and judges training rows for the small models, and the ceiling to compare them against in Chat. It isn't in Ollama's library as one file, so model get downloads its parts and makes it with ollama create. It can't be trained here.
+        Much bigger models, shrunk to fit: teachers that write and judge training rows for the small models, and ceilings to compare them against in Chat. Inkling 2 Mini is pulled from Ollama's library. Qwen4 35B isn't there as one file, so model get downloads its parts and makes it with ollama create. Neither can be trained here.
       </p>
-      <div className="cards">{BIG_LIBRARY.map(card)}</div>
+      <div className="cards">{large.map(card)}</div>
 
       {others.length > 0 && (
         <>

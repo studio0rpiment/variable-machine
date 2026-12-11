@@ -22,6 +22,8 @@ export interface LibraryModel {
   featured?: string
   /** not in Ollama's library: made here by `model get <name>` instead of pulled (the models that see, shared/kinds.ts) */
   get?: string
+  /** too big for most Macs: the least memory it runs in, in GB, and about how much it downloads; listed under large on the Models tab */
+  large?: { memoryGB: number; gb: number }
 }
 
 export const OLLAMA_LIBRARY: LibraryModel[] = [
@@ -56,6 +58,10 @@ export const OLLAMA_LIBRARY: LibraryModel[] = [
   {
     tag: 'llama3.2:3b', featured: 'free to download but not open-license: the contrast', license: 'Llama Community', open: false, role: 'the contrast case; never a training base', maker: 'Meta, 2024',
     builtFor: 'A small assistant for phones and laptops. Its license comes with Meta\'s own conditions, so it is here as the example of a model that is free to download but not open-license.',
+  },
+  {
+    tag: 'inkling-2-mini', license: 'Apache 2.0', open: true, role: 'writes and sees; needs 32 GB of memory; not trained here', maker: 'Thinking Machines, 2026', large: { memoryGB: 32, gb: 19 },
+    builtFor: 'A mid-size model that reads pictures as well as text, and thinks before it answers. It has 26 billion weights but uses about 5 billion for each word, and it runs its middle layers more than once, so it does more work per word instead of writing more words. Here it is a second teacher and ceiling next to Qwen4 35B, and the one to ask about a picture when the small models that see fall short. It can\'t be trained here.',
   },
 ]
 
