@@ -10,6 +10,7 @@ import { guideHref, SCHEMATICS, startGuide, useGuide } from '../lib/guide'
 import { trackerOf, type Tracker } from '@shared/gesture'
 import { useGestureChoices, type GestureChoices } from '../lib/gestureChoices'
 import { useVoiceChoices, type Approach, type VoiceChoices } from '../lib/voiceChoices'
+import { useMawazoChoices, type MawazoChoices, type MawazoWay } from '../lib/mawazoChoices'
 import { FIELD_LIST, SOURCE_FLAG, useResearchChoices, type ResearchChoices } from '../lib/researchChoices'
 import { EXAMPLE_SET, MEDIA_TEXTS, useLatentChoices, walkSlug, walkTarget, type LatentChoices } from '../lib/latentChoices'
 import { listModels } from '../lib/ollama'
@@ -67,7 +68,7 @@ export interface Step {
   /** pictures it made, shown on the step: workspace paths */
   show?: { path: string; label: string }[]
   /** project mode: a view of its own under the step, in place of a tab (the dream reading's deck, guide texts, combinations, room) */
-  view?: 'dream-cards' | 'dream-deck' | 'dream-texts' | 'dream-combination' | 'dream-room' | 'dream-drawings'
+  view?: 'dream-cards' | 'dream-deck' | 'dream-texts' | 'dream-combination' | 'dream-room' | 'dream-drawings' | 'mawazo-widget' | 'mawazo-handin'
 }
 
 /** What the gesture controller's schematic shows beside its steps: the set, and the decisions as the workspace has them. */
@@ -102,6 +103,25 @@ export interface Project {
   latent?: LatentFacts
   /** the dream reading, followed as a project: the route the decisions draw */
   dream?: DreamFacts
+  /** Mawazo, followed as a project: the route the decisions draw */
+  mawazo?: MawazoFacts
+}
+
+/** What Mawazo's schematic and views show: the route's steps and the names it uses. */
+export interface MawazoFacts {
+  way: MawazoWay
+  steps: Step[]
+  /** the model the widget calls: mawazo-words, mawazo or mawazo-dpo */
+  model: string
+  /** whether that model is in Ollama yet */
+  ready: boolean
+  /** the adapter whose fused model or adapter folder is handed in, once trained */
+  adapter?: string
+  /** the hand-in's zip, in workspace/shared, and whether it is there */
+  zip?: string
+  zipped: boolean
+  /** what it needs from the internet, to run offline after */
+  offline: OfflineItem[]
 }
 
 /** What the latent image's schematic shows: the route's steps, and what the decisions can choose from. */
@@ -413,6 +433,96 @@ const KEEP = { voice: 100, dream: 100 }
 
 /** What was made last, so a step's command names it. */
 const last = <T extends { created?: unknown }>(xs: T[]): T | undefined => [...xs].sort((a, b) => String(a.created ?? '').localeCompare(String(b.created ?? ''))).pop()
+
+/** The base Mawazo steers: the Ollama model its Modelfile starts from. */
+const MAWAZO_STEER = 'smollm2:360m'
+/**
+ * Mawazo (Radhia Adam's project) as a route: steer with a Modelfile; then, if
+ * chosen, rows written by hand → adapter → mawazo in Ollama; then, if chosen,
+ * picks → pairs → prefer → mawazo-dpo. Every way ends in the widget's test and
+ * the hand-in. The names are fixed, as the walkthrough has them.
+ */
+function mawazoRoute(h: Have, c: MawazoChoices): MawazoFacts {
+  const inOllama = (m: string) => h.ollama.some((x) => x.name === m || x.name === `${m}:latest`)
+  const short = c.trainBase.includes('1.7B') ? '1.7b' : '360m'
+  const rows = 'mawazo-rows'
+  const adapter = `${rows}-${short}`
+  const prefs = `${adapter}-prefs`
+  const dpo = `${prefs}-dpo`
+  const set = h.data.find((d) => d.folder === rows)
+  const count = set ? set.counts.train + set.counts.valid : 0
+  const target = c.searchTerms ? KEEP.voice : 75
+  const trained = h.adapters.find((a) => a.folder === adapter)
+  const exported = (a: string) => h.models.some((m) => m.adapter === a)
+  const prefSet = h.data.find((d) => d.folder === prefs)
+  const pairs = prefSet ? prefSet.counts.train + prefSet.counts.valid : 0
+  const model = { steer: 'mawazo-words', train: 'mawazo', prefer: 'mawazo-dpo' }[c.way]
+  const handed = c.way === 'prefer' ? dpo : adapter
+
+  const steer: Step[] = [
+    { name: say('projects.mawazo.pull'), tab: 'models', node: 'models', commands: [joinWords(['ollama', 'pull', MAWAZO_STEER])], done: inOllama(MAWAZO_STEER), parts: [] },
+    { name: say('projects.mawazo.modelfile'), tab: 'modelfile', node: 'modelfile', commands: [joinWords(['ollama', 'create', 'mawazo-words', '-f', 'workspace/modelfiles/mawazo-words.Modelfile'])], done: inOllama('mawazo-words'), fill: { modelfile: { base: MAWAZO_STEER } }, parts: [] },
+    { name: say('projects.mawazo.compare'), tab: 'chat', node: 'chat', commands: [], done: inOllama('mawazo-words') && h.chatLogs > 0, fill: { chat: { models: [MAWAZO_STEER, 'mawazo-words'] } } },
+  ]
+  const train: Step[] = [
+    {
+      name: say('projects.mawazo.rows'),
+      tab: 'data',
+      node: 'data',
+      commands: [joinWords(['data', 'new', rows]), `data append ${rows} '<row json>' --source corrections`],
+      done: count >= target,
+      result: c.searchTerms ? say('projects.mawazo.rowCount', { n: count, target, ask: target / 2, dirs: target / 4, terms: target / 4 }) : say('projects.mawazo.rowCountNoTerms', { n: count, target, ask: (target * 2) / 3, dirs: target / 3 }),
+      fill: set ? { data: { pick: rows } } : { data: { pick: 'new', newName: rows } },
+      parts: ['data.chosen', 'data.more', 'data.rows', 'data.ready'],
+    },
+    {
+      name: say('projects.mawazo.split'),
+      tab: 'data',
+      node: 'data',
+      commands: [joinWords(['data', 'split', rows, '--valid', c.valid])],
+      done: !!set?.split && set.counts.valid >= 4,
+      result: set?.split ? say('projects.mawazo.splitCount', { train: set.counts.train, valid: set.counts.valid }) : undefined,
+      fill: set ? { data: { pick: rows } } : undefined,
+      parts: ['data.chosen', 'data.ready'],
+    },
+    { name: say('projects.mawazo.train'), tab: 'train', node: 'train', commands: [joinWords(['train', adapter, '--data', rows, '--base', c.trainBase])], done: !!trained, fill: { train: { data: rows, name: adapter, base: c.trainBase } }, parts: [] },
+    { name: say('projects.mawazo.export'), tab: 'adapters', node: 'adapters', commands: [joinWords(['export', adapter, '--name', 'mawazo'])], done: exported(adapter), parts: [] },
+  ]
+  const prefer: Step[] = [
+    { name: say('projects.mawazo.pick'), tab: 'chat', node: 'chat', commands: [], done: pairs > 0, fill: { chat: { models: ['mawazo-words', 'mawazo'] } } },
+    {
+      name: say('projects.mawazo.pairs'),
+      tab: 'data',
+      node: 'data',
+      commands: [joinWords(['data', 'new', prefs, '--format', 'preference']), joinWords(['data', 'split', prefs, '--valid', '0.2'])],
+      done: pairs >= PAIRS && !!prefSet?.counts.valid,
+      result: say('projects.voice.mode.pairCount', { n: pairs, target: PAIRS }),
+      fill: prefSet ? { data: { pick: prefs } } : { data: { pick: 'new', newName: prefs } },
+      parts: ['data.chosen', 'data.pairs', 'data.ready'],
+    },
+    { name: say('projects.mawazo.prefer'), tab: 'prefer', node: 'prefer', commands: [joinWords(['prefer', dpo, '--data', prefs, '--model', `workspace/fused/${adapter}`])], done: h.adapters.some((a) => a.folder === dpo), fill: { prefer: { data: prefs, model: `workspace/fused/${adapter}` } }, parts: [] },
+    { name: say('projects.mawazo.exportDpo'), tab: 'adapters', node: 'adapters', commands: [joinWords(['export', dpo, '--name', 'mawazo-dpo'])], done: exported(dpo), parts: [] },
+  ]
+
+  const ready = inOllama(model)
+  const zip = c.way === 'steer' ? undefined : c.handIn === 'fused' ? `fused-${handed}.zip` : `adapters-${handed}.zip`
+  const zipped = !!zip && h.zips.includes(zip)
+  const end: Step[] = [
+    { name: say('projects.mawazo.widget'), tab: 'chat', node: 'widget', commands: [], done: ready && c.tried === model, view: 'mawazo-widget' },
+    {
+      name: c.way === 'steer' ? say('projects.mawazo.handInSteer') : say('projects.mawazo.handIn'),
+      tab: 'share',
+      // steered, what is handed in is the Modelfile itself
+      node: c.way === 'steer' ? 'modelfile' : 'share',
+      commands: c.way === 'steer' ? [] : [joinWords(['zip', `${c.handIn === 'fused' ? 'fused' : 'adapters'}/${handed}`])],
+      done: c.way === 'steer' ? c.handed === model : zipped && (c.handIn === 'adapter' || c.handed === model),
+      view: 'mawazo-handin',
+    },
+  ]
+  const steps = [...steer, ...(c.way === 'steer' ? [] : train), ...(c.way === 'prefer' ? prefer : []), ...end]
+  const offline = [want.pull(h, MAWAZO_STEER), ...(c.way === 'steer' ? [] : [want.base(h, c.trainBase)])]
+  return { way: c.way, steps, model, ready, adapter: c.way === 'steer' ? undefined : handed, zip, zipped, offline }
+}
 
 /** The projects, with each step's commands filled in and marked done from what the workspace has. */
 /**
@@ -1165,7 +1275,8 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
   return { steps, sets: h.imageSets.map((s) => s.folder).filter((f) => f !== collection && !f.startsWith('classic-cv')), collection, own, offline }
 }
 
-function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices): Project[] {
+function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices, mawazo: MawazoChoices): Project[] {
+  const mawazoFacts = mawazoRoute(h, mawazo)
   const dreamFacts = dreamRoute(h, dream)
   const trainedFacts = trainedRoute(h, dream)
   // ask a table: table → question set → adapter → model → check → package, following the chain as far as it goes
@@ -1246,14 +1357,6 @@ function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research
   const measured = last(h.outputs.filter((o) => o.items?.some((i) => i.tool === 'latent')))
   const holds = (ok: boolean) => (ok ? say('projects.latent.stable') : say('projects.latent.unstable'))
 
-  // Mawazo (Radhia Adam): steer with a Modelfile, then rows written by hand → adapter → model → zip to hand in; the names are the walkthrough's
-  const inOllama = (m: string) => h.ollama.some((x) => x.name === m || x.name === `${m}:latest`)
-  const mzSet = h.data.find((d) => d.folder === 'mawazo-rows')
-  const mzRows = mzSet ? mzSet.counts.train + mzSet.counts.valid : 0
-  const mzAdapter = h.adapters.find((a) => a.folder === 'mawazo-rows-360m')
-  const mzExported = h.models.some((m) => m.adapter === 'mawazo-rows-360m')
-  const mzPrefs = h.data.find((d) => d.folder === 'mawazo-rows-360m-prefs')
-  const mzPairs = mzPrefs ? mzPrefs.counts.train + mzPrefs.counts.valid : 0
 
   return [
     {
@@ -1453,38 +1556,8 @@ function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research
       does: say('projects.mawazo.does'),
       get: say('projects.mawazo.get'),
       limits: say('projects.mawazo.limits'),
-      steps: [
-        { name: say('projects.mawazo.modelfile'), tab: 'modelfile', commands: [joinWords(['ollama', 'create', 'mawazo-words', '-f', 'workspace/modelfiles/mawazo-words.Modelfile'])], done: inOllama('mawazo-words'), fill: { modelfile: { base: 'smollm2:360m' } } },
-        { name: say('projects.mawazo.compare'), tab: 'chat', commands: [], done: inOllama('mawazo-words') && h.chatLogs > 0, fill: { chat: { models: ['smollm2:360m', 'mawazo-words'] } } },
-        {
-          name: say('projects.mawazo.rows'),
-          tab: 'data',
-          commands: [joinWords(['data', 'new', 'mawazo-rows']), `data append mawazo-rows '<row json>' --source corrections`],
-          done: mzRows >= KEEP.voice,
-          result: say('projects.voice.mode.rows', { n: mzRows, target: KEEP.voice }),
-          fill: mzSet ? { data: { pick: 'mawazo-rows' } } : { data: { pick: 'new', newName: 'mawazo-rows' } },
-        },
-        { name: say('projects.mawazo.split'), tab: 'data', commands: [joinWords(['data', 'split', 'mawazo-rows', '--valid', '0.15'])], done: !!mzSet?.split && mzSet.counts.valid >= 4 },
-        { name: say('projects.mawazo.train'), tab: 'train', commands: [joinWords(['train', 'mawazo-rows-360m', '--data', 'mawazo-rows', '--base', SMALL])], done: !!mzAdapter, fill: { train: { data: 'mawazo-rows', name: 'mawazo-rows-360m', base: SMALL } } },
-        { name: say('projects.mawazo.export'), tab: 'adapters', commands: [joinWords(['export', 'mawazo-rows-360m', '--name', 'mawazo'])], done: mzExported },
-        { name: say('projects.mawazo.pick'), tab: 'chat', commands: [], done: mzPairs > 0, fill: { chat: { models: ['mawazo-words', 'mawazo'] } } },
-        {
-          name: say('projects.mawazo.pairs'),
-          tab: 'data',
-          commands: [joinWords(['data', 'new', 'mawazo-rows-360m-prefs', '--format', 'preference']), joinWords(['data', 'split', 'mawazo-rows-360m-prefs', '--valid', '0.2'])],
-          done: mzPairs >= PAIRS && !!mzPrefs?.counts.valid,
-          result: say('projects.voice.mode.pairCount', { n: mzPairs, target: PAIRS }),
-          fill: mzPrefs ? { data: { pick: 'mawazo-rows-360m-prefs' } } : { data: { pick: 'new', newName: 'mawazo-rows-360m-prefs' } },
-        },
-        {
-          name: say('projects.mawazo.prefer'),
-          tab: 'prefer',
-          commands: [joinWords(['prefer', 'mawazo-rows-360m-prefs-dpo', '--data', 'mawazo-rows-360m-prefs', '--model', 'workspace/fused/mawazo-rows-360m']), joinWords(['export', 'mawazo-rows-360m-prefs-dpo', '--name', 'mawazo-dpo'])],
-          done: h.models.some((m) => m.adapter === 'mawazo-rows-360m-prefs-dpo'),
-          fill: { prefer: { data: 'mawazo-rows-360m-prefs', model: 'workspace/fused/mawazo-rows-360m' } },
-        },
-        { name: say('projects.mawazo.handIn'), tab: 'share', commands: [joinWords(['zip', 'fused/mawazo-rows-360m'])], done: h.zips.includes('fused-mawazo-rows-360m.zip'), result: say('projects.mawazo.modelfileNote') },
-      ],
+      steps: mawazoFacts.steps,
+      mawazo: mawazoFacts,
     },
     {
       id: 'research',
@@ -1523,6 +1596,7 @@ export function useProjects(): Project[] | null {
   const research = useResearchChoices()
   const latentC = useLatentChoices()
   const dream = useDreamChoices()
+  const mawazo = useMawazoChoices()
   const { status } = useHelperState()
   const load = useCallback(() => void readHave().then(setHave), [])
   useEffect(load, [load])
@@ -1530,11 +1604,11 @@ export function useProjects(): Project[] | null {
     'workspace.changed',
     useCallback((e) => (e.path.endsWith('manifest.json') || /^research\/[^/]+\/(screen\.json|reading-list\.md)$/.test(e.path) || e.path.startsWith('chat/') || e.path.startsWith('modelfiles/') || e.path.startsWith('uploads/') || /^data\/[^/]+\/check-/.test(e.path) || e.path.endsWith('labels.md') || /^dreams\/[^/]+\/(choice|latest|deck|guide)\.json$/.test(e.path) || e.kind === 'addDir' || e.kind === 'unlinkDir') && load(), [load]),
   )
-  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream)
+  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream, mawazo)
 }
 
 /** The steps a project follows in project mode: its route, where its decisions draw one; else its card's steps. */
-export const routeOf = (p: Project): Step[] => p.voice?.steps ?? p.research?.steps ?? p.latent?.steps ?? p.dream?.steps ?? p.steps
+export const routeOf = (p: Project): Step[] => p.voice?.steps ?? p.research?.steps ?? p.latent?.steps ?? p.dream?.steps ?? p.mawazo?.steps ?? p.steps
 
 /** A step's number on its card, and how many steps its way has: a second way counts from its own first step. */
 export function stepNumber(steps: Step[], i: number) {

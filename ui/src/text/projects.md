@@ -1600,42 +1600,62 @@ export it, and talk to it in Chat
 ### Name
 `projects.mawazo.title`
 
-mawazo · a guide that asks back
+mawazo · the model behind the widget
 
 ### What it does
 `projects.mawazo.does`
 
-Radhia Adam's model for Mawazo, a website and desktop widget for finding ideas when you are stuck. It asks one question back, offers three numbered directions, and turns the direction picked into image-search terms. Steered first with a Modelfile, then trained on rows you write yourself.
+Makes the model for Mawazo, Radhia Adam's project for creative people who are stuck: a desktop widget that talks an idea through, and a website that searches for imagery. The model runs locally in Ollama. Here you steer it (tell it how to behave, in words) and, if you choose, train it (change it with exchanges you write), so it asks one question back, offers three directions, and gives the website search terms.
 
 ### What you end up with
 `projects.mawazo.get`
 
-“mawazo”, a model of your own in Ollama that the widget calls at http://localhost:11434/api/chat, and a zip of it to hand in
+Mawazo's model in Ollama, on the computer: the widget calls it at http://localhost:11434/api/chat, and the website can too; with what to hand in so someone else can run it
 
 ### What it can't do
 `projects.mawazo.limits`
 
-The widget, the website and the image search are outside Variable Machine: the Mawazo walkthrough has the code that calls the model, and how someone grading it runs it. Steps 7 to 9 are optional. The package command refuses a model trained by imitating, so the hand-in is the zip and a Modelfile.
+The widget and the website are Mawazo itself, built outside Variable Machine; this card makes the model they use, and tries it the way the widget will. The website's image search is not a model. The package command refuses a model trained by imitating, so the hand-in is a zip and a Modelfile.
+
+### Step: pull the base
+`projects.mawazo.pull`
+
+get the base to steer: smollm2:360m
 
 ### Step: Modelfile
 `projects.mawazo.modelfile`
 
-steer: describe Mawazo in a Modelfile on smollm2:360m and make the variant “mawazo-words”
+steer: describe Mawazo in a Modelfile and make the variant mawazo-words
 
 ### Step: compare
 `projects.mawazo.compare`
 
-ask the base and “mawazo-words” the same thing in Chat; steering changes what the model is told, not the model
+ask the base and mawazo-words the same thing in Chat; steering changes what the model is told, not the model
 
 ### Step: rows
 `projects.mawazo.rows`
 
-train: write about 100 rows yourself: half asking one question back, a quarter offering three directions, a quarter answering “search terms: …” with five terms
+write the rows yourself: each one a short exchange in Mawazo's voice
+
+### Rows so far, with search terms
+`projects.mawazo.rowCount`
+
+{n} of {target} rows: about {ask} asking one question back, {dirs} offering three directions, {terms} answering “search terms: …” with five terms
+
+### Rows so far, without search terms
+`projects.mawazo.rowCountNoTerms`
+
+{n} of {target} rows: about {ask} asking one question back, {dirs} offering three directions
 
 ### Step: split
 `projects.mawazo.split`
 
-set some rows aside to test with: at least 4, so with fewer than about 27 rows, set aside 0.2 instead of 0.15
+set some rows aside to test with
+
+### Rows after the split
+`projects.mawazo.splitCount`
+
+{train} rows to train on, {valid} set aside to test with
 
 ### Step: train
 `projects.mawazo.train`
@@ -1645,32 +1665,402 @@ train on your rows
 ### Step: export
 `projects.mawazo.export`
 
-export it into Ollama as “mawazo”, and talk to it in Chat
+export it into Ollama as mawazo
 
 ### Step: pick
 `projects.mawazo.pick`
 
-optional, lean toward better: put “mawazo” beside another model in Chat and pick the better answer, again and again
+put mawazo beside mawazo-words in Chat and pick the better answer, again and again
 
 ### Step: pairs
 `projects.mawazo.pairs`
 
-optional: turn the picks into pairs, then split them
+turn the picks into pairs, then split them
 
 ### Step: prefer
 `projects.mawazo.prefer`
 
-optional: prefer, starting from your trained model, then export it as “mawazo-dpo”
+prefer, starting from your trained model
+
+### Step: export the preferred model
+`projects.mawazo.exportDpo`
+
+export it into Ollama as mawazo-dpo
+
+### Step: the widget
+`projects.mawazo.widget`
+
+try the model the way the widget will, then put the call in the widget
 
 ### Step: hand in
 `projects.mawazo.handIn`
 
-zip the trained model to hand in
+hand in the model: a zip, and how to run it
 
-### Hand-in note
-`projects.mawazo.modelfileNote`
+### Step: hand in, steered
+`projects.mawazo.handInSteer`
 
-Copy workspace/modelfiles/mawazo.Modelfile beside the zip as “Modelfile”, and change its FROM line to “FROM ./mawazo-rows-360m”. Hand in the zip, the Modelfile and your rows.
+hand in the Modelfile, and how to run it
+
+### The widget's wire, on the schematic
+`projects.mawazo.mode.wireWidget`
+
+/api/chat
+
+### The widget's box
+`projects.mawazo.mode.boxWidget`
+
+mawazo
+
+### Under the widget's box
+`projects.mawazo.mode.capWidget`
+
+the widget, and the website
+
+### Over the widget's box
+`projects.mawazo.mode.outside`
+
+outside Variable Machine
+
+### The decisions, as a whole
+`projects.mawazo.decisions`
+
+Mawazo's decisions
+
+### Decision: how far
+`projects.mawazo.decision.way`
+
+how the model changes
+
+### Way: steer
+`projects.mawazo.way.steer`
+
+change with words
+
+### Way: steer, its tab
+`projects.mawazo.way.steer.tab`
+
+Modelfile
+
+### Way: steer, time
+`projects.mawazo.way.steer.time`
+
+about 15 minutes
+
+### Way: steer, disk
+`projects.mawazo.way.steer.disk`
+
+0.7 GB for smollm2:360m; the variant is a few KB
+
+### Way: steer, needs
+`projects.mawazo.way.steer.needs`
+
+a paragraph of instructions, and one example exchange
+
+### Way: steer, changes
+`projects.mawazo.way.steer.changes`
+
+The model is told how to sound before every answer; its numbers don't change. A small model often copies its example instead of following the instructions.
+
+### Way: train
+`projects.mawazo.way.train`
+
+imitate
+
+### Way: train, its tab
+`projects.mawazo.way.train.tab`
+
+Modelfile, then Train (LoRA)
+
+### Way: train, time
+`projects.mawazo.way.train.time`
+
+a few hours of writing rows; training and export take minutes
+
+### Way: train, disk
+`projects.mawazo.way.train.disk`
+
+about 0.7 GB for the base, 0.7 GB for the exported model, 0.6 GB for the zip (360M)
+
+### Way: train, needs
+`projects.mawazo.way.train.needs`
+
+about 100 rows, each written by you
+
+### Way: train, changes
+`projects.mawazo.way.train.changes`
+
+The numbers learn your rows' form: a question back, then three directions. With too few rows it copies them.
+
+### Way: prefer
+`projects.mawazo.way.prefer`
+
+imitate, then lean toward better
+
+### Way: prefer, its tab
+`projects.mawazo.way.prefer.tab`
+
+Modelfile, Train, then Prefer (DPO)
+
+### Way: prefer, time
+`projects.mawazo.way.prefer.time`
+
+as imitate, and an hour more of picking answers in Chat
+
+### Way: prefer, disk
+`projects.mawazo.way.prefer.disk`
+
+as imitate, and 0.7 GB more for the second exported model
+
+### Way: prefer, needs
+`projects.mawazo.way.prefer.needs`
+
+your rows, then 30 or more pairs picked in Chat
+
+### Way: prefer, changes
+`projects.mawazo.way.prefer.changes`
+
+The trained model moves toward the answers you picked over the ones you didn't.
+
+### Under the ways
+`projects.mawazo.way.note`
+
+Every way starts by steering, so you can compare: the steered model against the base, then the trained model against the steered one. Whichever you stop at is the model the widget uses.
+
+### Decision: the base trained on
+`projects.mawazo.decision.base`
+
+the base you train on
+
+### Decision: the rows' jobs
+`projects.mawazo.decision.jobs`
+
+what the rows teach
+
+### Job: ask back
+`projects.mawazo.jobs.ask`
+
+in the widget: ask back, then offer directions
+
+### Job: always
+`projects.mawazo.jobs.always`
+
+always: this is what Mawazo is
+
+### Job: ask back, about
+`projects.mawazo.jobs.ask.about`
+
+One short question back about what the person said; after three or four exchanges, three numbered directions.
+
+### Job: search terms
+`projects.mawazo.jobs.terms`
+
+for the website: search terms
+
+### Job: search terms, about
+`projects.mawazo.jobs.terms.about`
+
+A message starting “search terms:” and a direction gets five image-search terms back, separated by commas. This joins the widget to the website.
+
+### Decision: set aside
+`projects.mawazo.decision.valid`
+
+how many rows to set aside to test with
+
+### Set aside: 0.15
+`projects.mawazo.valid.most`
+
+15 percent
+
+### Set aside: 0.15, about
+`projects.mawazo.valid.most.about`
+
+More rows to train on. Training needs at least 4 set aside, so this needs about 27 rows or more.
+
+### Set aside: 0.2
+`projects.mawazo.valid.more`
+
+20 percent
+
+### Set aside: 0.2, about
+`projects.mawazo.valid.more.about`
+
+For a small first try: 20 rows set aside 4.
+
+### Decision: where the widget runs
+`projects.mawazo.decision.runs`
+
+where Mawazo runs
+
+### Runs: here
+`projects.mawazo.runs.here`
+
+a desktop widget, or a page on this computer
+
+### Runs: here, about
+`projects.mawazo.runs.here.about`
+
+Ollama answers pages from localhost, 127.0.0.1 and file://, and desktop-app wrappers. Nothing to set.
+
+### Runs: on the web
+`projects.mawazo.runs.web`
+
+a website on the web
+
+### Runs: on the web, about
+`projects.mawazo.runs.web.about`
+
+Ollama refuses a page from any other address (403) until the person running it allows the site's address. The model still runs on the visitor's own computer.
+
+### Decision: what to hand in
+`projects.mawazo.decision.handIn`
+
+what you hand in
+
+### Hand in: fused
+`projects.mawazo.handIn.fused`
+
+the whole model, zipped
+
+### Hand in: fused, about
+`projects.mawazo.handIn.fused.about`
+
+About 0.6 GB for 360M. Whoever runs it needs only Ollama: they unzip it and make the model from the Modelfile.
+
+### Hand in: adapter
+`projects.mawazo.handIn.adapter`
+
+the adapter, zipped
+
+### Hand in: adapter, about
+`projects.mawazo.handIn.adapter.about`
+
+About 50 MB. Whoever runs it needs Variable Machine and the same base, and exports it themselves.
+
+### The widget's view: what it is
+`projects.mawazo.widgetView.about`
+
+This is the call Mawazo makes. The widget sends the whole conversation to the model at http://localhost:11434/api/chat each time, and the model answers the last message; the website sends a picked direction the same way and gets search terms back. No key and no account; nothing leaves the computer. Below, talk to {model} the way the widget will.
+
+### The widget's view: the test
+`projects.mawazo.widgetView.try`
+
+try it as the widget will
+
+### The widget's view: no model yet
+`projects.mawazo.widgetView.notYet`
+
+{model} isn't in Ollama yet: make it in the steps above, then come back.
+
+### The widget's view: you
+`projects.mawazo.widgetView.you`
+
+you
+
+### The widget's view: pick a direction
+`projects.mawazo.widgetView.pick`
+
+pick a direction:
+
+### The widget's view: the terms
+`projects.mawazo.widgetView.terms`
+
+search terms for “{direction}”:
+
+### The widget's view: the box
+`projects.mawazo.widgetView.placeholder`
+
+a half-formed idea, as someone stuck would type it
+
+### The widget's view: waiting
+`projects.mawazo.widgetView.waiting`
+
+waiting…
+
+### The widget's view: send
+`projects.mawazo.widgetView.send`
+
+send
+
+### The widget's view: start again
+`projects.mawazo.widgetView.again`
+
+start again
+
+### The widget's view: the code
+`projects.mawazo.widgetView.code`
+
+the widget's code: the calls to the model
+
+### The widget's view: runs here
+`projects.mawazo.widgetView.here`
+
+Mawazo runs on this computer, so Ollama answers it as it is.
+
+### The widget's view: runs on the web
+`projects.mawazo.widgetView.web`
+
+A website on the web calls the visitor's own Ollama, so the visitor allows the site's address before starting Ollama, with this line in the Terminal (then quit Ollama and open it again):
+
+### The hand-in: the zip
+`projects.mawazo.handInView.zip`
+
+the zip
+
+### The hand-in: zipped
+`projects.mawazo.handInView.zipped`
+
+Made: {zip}.
+
+### The hand-in: zip first
+`projects.mawazo.handInView.zipFirst`
+
+Run the zip command above. Its note that a fused model is large is expected.
+
+### The hand-in: the Modelfile
+`projects.mawazo.handInView.modelfile`
+
+the Modelfile beside it
+
+### The hand-in: no Modelfile yet
+`projects.mawazo.handInView.noModelfile`
+
+No Modelfile for {model} yet: make the model in the steps above.
+
+### The hand-in: steered
+`projects.mawazo.handInView.steerAbout`
+
+Your Modelfile as you wrote it. Whoever runs it gets the base from Ollama and makes the variant from this file.
+
+### The hand-in: FROM
+`projects.mawazo.handInView.fromAbout`
+
+The Modelfile export wrote, with its FROM line changed to the folder the zip unzips to, {folder}. Keep it beside the zip, named Modelfile.
+
+### The hand-in: save
+`projects.mawazo.handInView.save`
+
+save it as Modelfile
+
+### The hand-in: save again
+`projects.mawazo.handInView.savedAgain`
+
+saved · save it again
+
+### The hand-in: your rows
+`projects.mawazo.handInView.rows`
+
+Hand in your rows too, workspace/data/mawazo-rows/train.jsonl and valid.jsonl: they are part of the work, and show what the model learned from.
+
+### The hand-in: how a grader runs it
+`projects.mawazo.handInView.grader`
+
+what someone grading it runs, in the folder, with Ollama open
+
+### The hand-in: how a grader runs it, in Variable Machine
+`projects.mawazo.handInView.graderVm`
+
+what someone grading it runs, in Variable Machine's terminal, with the zip in workspace/shared
 
 ## Research bot
 

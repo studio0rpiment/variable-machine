@@ -1,35 +1,41 @@
-# Mawazo: a model of your own, from Variable Machine
+# Mawazo: the model behind the widget, made in Variable Machine
 
-A walkthrough for Radhia Adam's final project. *Mawazo* is Swahili for thoughts or ideas: a website and a desktop widget that help creative people find ideas when they are stuck. This walkthrough makes the widget's model. It ends in a model you trained in Variable Machine, running in Ollama, that your widget calls and that you hand in with your project.
+A walkthrough for Radhia Adam's final project. *Mawazo* is Swahili for thoughts or ideas. It helps creative people find ideas when they are stuck, in two parts: a desktop widget, an assistant "like a Siri" that talks the idea through, and a website that searches for imagery. Both use one model, a small language model that runs on the person's own computer in Ollama. This walkthrough makes that model. In Variable Machine you steer it and train it until it behaves as Mawazo should; then the widget calls it, and the website can too.
 
-Mawazo is your project. Variable Machine is the tool you make the model with; nothing here becomes part of it.
+Mawazo is your project. Variable Machine is where you make its model; nothing of Variable Machine becomes part of Mawazo.
+
+## Three names used throughout
+
+- **The model**: Mawazo's language model. It runs locally in Ollama, so it costs nothing per question, answers at once, and keeps a person's unfinished ideas on their own computer. This walkthrough makes it.
+- **The widget**: Mawazo's desktop assistant. It sends what the person types to the model and shows the reply. This walkthrough is built around it.
+- **The website**: Mawazo's site, with its image search. It can ask the model for search terms; the image search itself is not a model.
 
 ## What the model does
 
-The widget is an assistant, "like a Siri", that asks questions back instead of handing out answers. The model does two jobs:
+The model has two jobs, one for each part of Mawazo:
 
-1. **Ask, then offer directions.** A person types a half-formed idea. The model asks one short question back about what they said. After three or four exchanges it offers three numbered directions.
-2. **Turn a direction into search terms.** When the person picks a direction, the widget sends it back to the model, which answers with five image-search terms. The website's image search takes those terms. This joins the widget to the website.
+1. **In the widget: ask, then offer directions.** A person types a half-formed idea. The model asks one short question back about what they said, instead of handing out answers. After three or four exchanges it offers three numbered directions.
+2. **For the website: turn a direction into search terms.** When the person picks a direction, it goes back to the model, which answers with five image-search terms. The website's image search takes those terms. This joins the widget to the website.
 
 ## Three ways to change a model
 
 Variable Machine keeps three things apart. This walkthrough uses all three, in this order:
 
 - **Use**: run a model as it comes. `smollm2:360m` in Chat, before you change anything.
-- **Steer**: change what the model is told, not the model. A Modelfile gives standing instructions before every answer. The model's numbers (its weights) don't change. Step 1.
-- **Train**: change the model's numbers by showing it examples. Steps 2 to 6 (imitate), and steps 7 to 9 if you need them (lean toward better).
+- **Steer**: change what the model is told, not the model. A Modelfile gives standing instructions before every answer. The model's numbers (its weights) don't change. Steps 1 and 2.
+- **Train**: change the model's numbers by showing it examples. Steps 3 to 6 (imitate), and steps 7 to 9 if you need them (lean toward better).
 
 ## Before you start
 
 - Variable Machine installed and open, with Ollama running. Run `status` in the terminal at the bottom: `ollama` and `mlx-lm` should both say `yes`, and it shows your Mac's memory.
-- Open the **projects** tab and the **a character's voice** card, and follow it as a project. Its decisions draw the route. Mawazo is a character's voice: the character is Mawazo.
+- Open the **projects** tab and the **mawazo · the model behind the widget** card, and follow it as a project. Its decisions draw the route, and each step below is a step there. (It is built on the **a character's voice** card: Mawazo is a character's voice, and the character is Mawazo.)
 - Names used below: `mawazo-words` (the steered variant), `mawazo-rows` (your rows), `mawazo-rows-360m` (the trained adapter), `mawazo` (your model in Ollama). You can choose others; keep them lowercase, with letters, digits, `.`, `_` and `-` only.
 
 ---
 
 ## Part 1 · Change with words (steering)
 
-On the card: **how the model changes → change with words**. Base: **smollm2:360m**.
+On the card, every way starts here: steering first, so you can compare. Its base is **smollm2:360m**.
 
 ### Step 1 · Write Mawazo's Modelfile and make the variant
 
@@ -81,7 +87,7 @@ MESSAGE assistant """What's the first thing you hear when you picture that kitch
 
 ## Part 2 · Imitate (training)
 
-On the card: **how the model changes → imitate**. **Who writes the rows → you write them** ("slower, and closest to the voice you mean: each row is yours"). You have no body of writing to draft rows from. Your own written exchanges are the data.
+On the card: **how the model changes → imitate**. You have no body of writing to draft rows from: your own written exchanges are the data. **What the rows teach** sets the count: with search terms on, about 100 rows; without, about 75.
 
 **The base model:** the card offers two:
 
@@ -89,8 +95,6 @@ On the card: **how the model changes → imitate**. **Who writes the rows → yo
 - **SmolLM2 1.7B** (`HuggingFaceTB/SmolLM2-1.7B-Instruct`): 3.4 GB download, about 8 GB to train, slower, better results. The card says how much memory your Mac has, and marks a base as too big for it.
 
 Start with 360M. If the replies are fluent but shallow and your Mac has 16 GB or more, train the same rows again on 1.7B.
-
-The card first shows **bring in the texts**. That step is for drafting rows from a book. You write your rows yourself, so leave it: it stays "not done", which is fine (see *For Variable Machine*, below).
 
 ### Step 3 · Write the rows
 
@@ -209,7 +213,7 @@ So 22 rows taught the form; 100 varied rows are what teach the content. Write th
 
 ## Part 3 · Lean toward better (optional)
 
-Only if the trained replies are too long, or slip out of character. On the card: **how the model changes → lean toward better**, and **prefer starts from → your trained voice**.
+Only if the trained replies are too long, or slip out of character. On the card: **how the model changes → imitate, then lean toward better**. Prefer starts from your trained model.
 
 **Lean toward better** (DPO, *direct preference optimisation*) trains on **pairs**: one prompt, the answer you chose, and the answer you didn't. It doesn't learn new phrasing; it leans toward the kind of answer you picked. On the card's own test, 40 pairs asking for short answers took unseen answers from about 800 characters to about 180.
 
@@ -274,21 +278,21 @@ async function ask(messages) {
 
 // 1. The conversation: keep every turn, send them all.
 const talk = []
-export async function say(text) {
+export async function chat(text) {
   talk.push({ role: 'user', content: text })
   const reply = await ask(talk)
   talk.push({ role: 'assistant', content: reply })
   return reply // a question back, or "Three directions: 1. … 2. … 3. …"
 }
 
-// The three directions, once the model offers them.
-export const directions = (reply) => [...reply.matchAll(/^\s*[1-3]\.\s*(.+)$/gm)].map((m) => m[1])
+// The three directions, once the model offers them: on their own lines or in one.
+export const directions = (reply) => reply.split(/(?:^|\s)[1-3]\.\s+/).slice(1).map((d) => d.trim()).filter(Boolean)
 
 // 2. A direction picked → search terms for the website's image search.
 //    A new conversation, with the same prefix as the rows in step 3.
 export async function searchTerms(direction) {
   const reply = await ask([{ role: 'user', content: `search terms: ${direction}` }])
-  return reply.split(',').map((t) => t.trim()).filter(Boolean)
+  return reply.split(/[,\n]+/).map((t) => t.replace(/^\s*\d+\.\s*/, '').trim()).filter(Boolean)
 }
 ```
 
@@ -357,7 +361,7 @@ To take it off their computer afterwards: `ollama rm mawazo`.
 General improvements found while writing this. Not fixed here.
 
 1. **No hand-in for a model trained by imitating.** `package` takes only an "ask the table" model, a relevance judge or a mood classifier. A voice model's only route out is `zip fused/<name>` plus a hand-edited Modelfile (step 11). `package <model>` could do this for any exported model: the fused weights, the Modelfile with `FROM ./weights` (as `copyModel` in `helper/src/package/index.ts` already writes), and a README with the three commands from step 12.
-2. **"You write them" still asks for a text.** In project mode, choosing *you write them* keeps *bring in the texts* as the route's first step, and the rows step looks for a set named `<text>-qa`. With no text, it looks for `<name>-qa`, so a hand-written set is never found: the rows, train and export steps never tick, and their prefilled names show `<name>`. With hand-written rows, the texts step could go, and the set could be the one the student names (`voiceRoute`, `ui/src/components/ProjectsPanel.tsx`).
+2. **"You write them" still asks for a text.** In project mode, choosing *you write them* keeps *bring in the texts* as the route's first step, and the rows step looks for a set named `<text>-qa`. With no text, it looks for `<name>-qa`, so a hand-written set is never found: the rows, train and export steps never tick, and their prefilled names show `<name>`. With hand-written rows, the texts step could go, and the set could be the one the student names (`voiceRoute`, `ui/src/components/ProjectsPanel.tsx`). The Mawazo card avoids this with fixed names (`mawazoRoute`); the voice card still has it.
 3. **No way to write a several-turn row on the Data tab.** The row boxes take one user turn and one answer. A character that must behave differently later in a conversation needs several-turn rows, which today only `data append` can make.
 4. **Hand-written rows are labelled as generated.** `data append … --source corrections` records the source as `generated`, *no license given (model)*, and export writes *"generated (see sources)"* into the model's licence. Rows a student wrote are their own writing.
 5. **Too few rows set aside fails late.** Under about 27 rows, `data split --valid 0.15` sets aside fewer than 4, and `train` fails after loading the model with mlx-lm's *"Dataset must have at least batch_size=4 examples"*. `data split` or `train` could say so first, in plain words.
