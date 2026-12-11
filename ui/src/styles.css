@@ -1344,6 +1344,7 @@ img.move-view__picture { transform: none; }
 .lroom__pic:hover, .lroom__pic:focus-visible { border-color: #555; outline: none; }
 .lroom__pic.is-chosen { border-color: #5CF25C; }
 .lroom__pic:disabled { cursor: default; }
+.lroom__pic:disabled:not(.is-chosen) img { opacity: 0.35; }
 .lroom__go { display: flex; gap: 1rem; align-items: center; justify-content: flex-end; }
 .lroom__failed { color: #f2a65c; }
 .lroom__wait { color: #5CF25C; margin: 0; }

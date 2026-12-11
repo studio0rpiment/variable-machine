@@ -1248,6 +1248,9 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
   const notIn = texts.filter((t) => !broughtIn(t.name))
   const missing = notIn.map((t) => t.name)
   const reads = [...texts.map((t) => t.name).filter(broughtIn), ...(c.own ? own : [])]
+  // a room made with other texts than the ones chosen now is made again, so a new combination of texts opens its own reading
+  const roomTexts = latent?.room?.texts ?? []
+  const sameTexts = roomTexts.length === reads.length && reads.every((t) => roomTexts.includes(t))
   steps.push({
     name: say('projects.latent.mode.room'),
     tab: 'segmentation',
@@ -1255,10 +1258,11 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
     // a text not brought in yet can be, from here, before the room is made
     commands: [...notIn.map((t) => joinWords(['data', 'raw', ...t.args, t.name])), joinWords(['latent', 'room', collection, ...reads])],
     about: 75,
-    done: !!latent?.room,
+    done: !!latent?.room && sameTexts,
     result: [
       latent?.room ? say('projects.latent.mode.roomTexts', { n: latent.room.texts.length, texts: latent.room.texts.join(' · ') || '–' }) : '',
       missing.length ? say('projects.latent.mode.roomMissing', { texts: missing.join(' · ') }) : '',
+      latent?.room && !sameTexts ? say('projects.latent.mode.roomOtherTexts') : '',
     ].filter(Boolean).join(' · ') || undefined,
     link: latent?.room ? { path: `#latent-room/${collection}`, label: say('projects.latent.openRoom') } : undefined,
     parts: [],

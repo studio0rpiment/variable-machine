@@ -4236,6 +4236,11 @@ make the room ready: the installation's own page, where a visitor touches the pi
 
 reads {n} texts: {texts}
 
+### Step: the room, made with other texts
+`projects.latent.mode.roomOtherTexts`
+
+the texts chosen now aren't the ones it reads: run the step to make it again with them
+
 ### Step: the room, texts not brought in
 `projects.latent.mode.roomMissing`
 
@@ -4352,7 +4357,7 @@ No room for {name} yet: latent room {name} makes it ready, on the card's last st
 ### What the visitor is asked
 `projects.latent.room.ask`
 
-Touch the pictures you would keep: {n} or more.
+Touch the pictures you would keep: up to {n}.
 
 ### The pictures, for a screen reader
 `projects.latent.room.pictures`
@@ -4369,10 +4374,20 @@ the latent image of all {n}: their centre, drawn. No single picture shows it.
 
 the latent image of the {n} you chose
 
-### Choose more
-`projects.latent.room.pickMore`
+### The visitor's latent image, of one picture
+`projects.latent.room.yoursOne`
 
-choose {n} more
+the latent image of the one picture you chose
+
+### Choose one
+`projects.latent.room.pickOne`
+
+choose a picture
+
+### Draw one
+`projects.latent.room.drawOne`
+
+draw the picture this one holds
 
 ### Draw
 `projects.latent.room.draw`
@@ -4398,6 +4413,16 @@ Their centre is {d} spreads from the centre of all of them (1 is a typical pictu
 `projects.latent.room.far`
 
 Their centre is {d} spreads from the centre of all of them (1 is a typical picture's distance): further out than {pct} of random choices of {k} pictures.
+
+### How near, one picture
+`projects.latent.room.nearOne`
+
+This picture is {d} spreads from the centre of all of them (1 is a typical picture's distance): nearer than {pct} of the others.
+
+### How far, one picture
+`projects.latent.room.farOne`
+
+This picture is {d} spreads from the centre of all of them (1 is a typical picture's distance): further out than {pct} of the others.
 
 ### Heading: Lacan
 `projects.latent.room.lineMirror`

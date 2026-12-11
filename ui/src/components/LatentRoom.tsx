@@ -37,8 +37,8 @@ const title = (k: Line) =>
     trained: say('projects.latent.room.lineTrained'),
   })[k]
 
-/** fewest pictures a visitor chooses: two is a line between them, not a centre */
-const LEAST = 3
+/** most pictures a visitor chooses; any number from one up is drawn (Kevin, 11 December 2026) */
+const MOST = 10
 
 /**
  * The room: the page the installation's screen shows, full screen, apart from
@@ -61,8 +61,9 @@ export default function LatentRoom({ name }: { name: string }) {
     void readFile(`latents/${name}/room/room.json`).then((t) => setRoom(t ? (JSON.parse(t) as Room) : null))
   }, [name])
 
-  const ready = pick.length >= LEAST
-  const toggle = (n: number) => !busy && setPick(pick.includes(n) ? pick.filter((x) => x !== n) : [...pick, n])
+  const ready = pick.length > 0
+  const full = pick.length >= MOST
+  const toggle = (n: number) => !busy && setPick(pick.includes(n) ? pick.filter((x) => x !== n) : full ? pick : [...pick, n])
   const draw = async () => {
     if (!ready || busy) return
     setBusy(true)
@@ -103,10 +104,10 @@ export default function LatentRoom({ name }: { name: string }) {
           <div className="lroom__drawn">
             <div className="lroom__vars">
               {response.drawn.map((d) => (
-                <img key={d} src={src(d)} alt={say('projects.latent.room.yours', { n: response.pictures.length })} />
+                <img key={d} src={src(d)} alt={(response.pictures.length === 1 ? say('projects.latent.room.yoursOne') : say('projects.latent.room.yours', { n: response.pictures.length }))} />
               ))}
             </div>
-            <p className="lroom__cap">{say('projects.latent.room.yours', { n: response.pictures.length })}</p>
+            <p className="lroom__cap">{(response.pictures.length === 1 ? say('projects.latent.room.yoursOne') : say('projects.latent.room.yours', { n: response.pictures.length }))}</p>
             <div className="lroom__chosen">
               {response.pictures.map((n) => (
                 <img key={n} src={src(file(n))} alt="" />
@@ -116,9 +117,14 @@ export default function LatentRoom({ name }: { name: string }) {
           </div>
           <div className="lroom__reading">
             <p className="lroom__near">
-              {response.nearer >= 0.5
-                ? say('projects.latent.room.near', { d: response.distance.toFixed(2), pct: `${Math.round(response.nearer * 100)}%`, k: response.pictures.length })
-                : say('projects.latent.room.far', { d: response.distance.toFixed(2), pct: `${Math.round((1 - response.nearer) * 100)}%`, k: response.pictures.length })}
+              {(() => {
+                const one = response.pictures.length === 1
+                const d = response.distance.toFixed(2)
+                const k = response.pictures.length
+                const pct = `${Math.round((response.nearer >= 0.5 ? response.nearer : 1 - response.nearer) * 100)}%`
+                if (response.nearer >= 0.5) return one ? say('projects.latent.room.nearOne', { d, pct }) : say('projects.latent.room.near', { d, pct, k })
+                return one ? say('projects.latent.room.farOne', { d, pct }) : say('projects.latent.room.far', { d, pct, k })
+              })()}
             </p>
             {response.lines.map((k) => (
               <div key={k} className="lroom__line">
@@ -146,7 +152,7 @@ export default function LatentRoom({ name }: { name: string }) {
       <section className="lroom__choose">
         {centre}
         <div className="lroom__side">
-          <p className="lroom__ask">{say('projects.latent.room.ask', { n: LEAST })}</p>
+          <p className="lroom__ask">{say('projects.latent.room.ask', { n: MOST })}</p>
           <div className="lroom__pics" role="group" aria-label={say('projects.latent.room.pictures')}>
             {room.pictures.map((p) => (
               <button
@@ -155,7 +161,7 @@ export default function LatentRoom({ name }: { name: string }) {
                 aria-pressed={pick.includes(p.n)}
                 className={`lroom__pic ${pick.includes(p.n) ? 'is-chosen' : ''}`.trim()}
                 onClick={() => toggle(p.n)}
-                disabled={busy}
+                disabled={busy || (full && !pick.includes(p.n))}
               >
                 <img src={src(p.file)} alt="" />
               </button>
@@ -167,7 +173,7 @@ export default function LatentRoom({ name }: { name: string }) {
             <div className="lroom__go">
               {failed && <span className="lroom__failed">{say('projects.latent.room.failed')}</span>}
               <button type="button" className="lroom__button" onClick={() => void draw()} disabled={!ready}>
-                {ready ? say('projects.latent.room.draw', { n: pick.length }) : say('projects.latent.room.pickMore', { n: LEAST - pick.length })}
+                {!ready ? say('projects.latent.room.pickOne') : pick.length === 1 ? say('projects.latent.room.drawOne') : say('projects.latent.room.draw', { n: pick.length })}
               </button>
             </div>
           )}

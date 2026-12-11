@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import LatentRoom from './components/LatentRoom'
 import DreamRoom from './components/DreamRoom'
+import PictureZoom from './components/PictureZoom'
 import { connect } from './lib/helper'
 import './look/runner'
 import './styles.css'
@@ -21,5 +22,7 @@ window.addEventListener('hashchange', () => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {latentRoom ? <LatentRoom name={latentRoom} /> : room ? <DreamRoom name={room} trained={!!roomMatch?.[2]} /> : <App />}
+    {/* The rooms are their own pages, outside App, so they need the zoom too; App mounts its own. */}
+    {(latentRoom || room) && <PictureZoom />}
   </StrictMode>,
 )

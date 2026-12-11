@@ -505,12 +505,12 @@ async function respond(args: string[]): Promise<boolean> {
   const picks = (opts.pick ?? '').split(',').map(Number)
   const room = await readJson<{ pictures: unknown[] }>(ws('latents', name ?? '', 'room', 'room.json'))
   if (!name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).some((o) => o !== 'pick') || !opts.pick || picks.some((n) => !Number.isInteger(n) || n < 1)) {
-    print('usage: latent respond <name> --pick 3,7,12   (the pictures, by their numbers in the room, 3 or more)')
+    print('usage: latent respond <name> --pick 3,7,12   (the pictures, by their numbers in the room, 1 to 10)')
     return false
   }
   if (!room) return print(`latent respond: no room for ${name}; make it first with latent room ${name}`), false
   const n = new Set(picks).size
-  if (n < 3 || n > 40) return print('latent respond: choose 3 to 40 pictures'), false
+  if (n < 1 || n > 10) return print('latent respond: choose 1 to 10 pictures'), false
   if (picks.some((p) => p > room.pictures.length)) return print(`latent respond: the pictures are numbered 1 to ${room.pictures.length}`), false
   const key = [...new Set(picks)].sort((a, b) => a - b).join('-')
   const made = await exists(ws('latents', name, 'room', 'responses', `${key}.json`))
