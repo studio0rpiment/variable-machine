@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { WORKSPACE } from './config.ts'
 import { broadcast, print } from './hub.ts'
 import { spawnStreamed } from './run.ts'
-import { ENCODER_MODELS, KINDS, SEE_MODELS, TOOL_MODELS, TRACKER_MODELS, encoderModel, seeModelfile, toolModel, trackerModel, type EncoderModel, type SeeModel, type ToolModel, type TrackerModel } from './shared/kinds.ts'
+import { BIG_MODELS, ENCODER_MODELS, KINDS, SEE_MODELS, TOOL_MODELS, TRACKER_MODELS, encoderModel, seeModelfile, toolModel, trackerModel, type BigModel, type EncoderModel, type SeeModel, type ToolModel, type TrackerModel } from './shared/kinds.ts'
 import { ollamaCommand } from './ollamaCommands.ts'
 import { getBase } from './ready.ts'
 import { HF_BASES } from './shared/library.ts'
@@ -152,6 +153,77 @@ async function getSee(s: SeeModel): Promise<boolean> {
   return true
 }
 
+export const bigPresent = (b: BigModel) => exists(path.join(dir(b), 'manifest.json'))
+
+/**
+ * A language model too big for Ollama's library as one file (BIG_MODELS): its
+ * parts into workspace/tools/<name>/gguf/, under the names of a split GGUF,
+ * `ollama create` from that folder, then the parts deleted, since Ollama keeps
+ * its own copy. Only on a Mac with the memory it needs.
+ */
+async function getBig(b: BigModel): Promise<boolean> {
+  if (await bigPresent(b)) return print(`  already here: ${b.tag} in Ollama`), true
+  const gb = Math.round(os.totalmem() / 2 ** 30)
+  if (gb < b.memoryGB) {
+    print(`  ${b.name} needs a Mac with ${b.memoryGB} GB of memory or more; this one has ${gb} GB, so it isn't downloaded`)
+    return false
+  }
+  print(`  ${b.name}: ${b.repo} · ${b.license} · about ${b.gb} GB · ${KINDS[b.kind].id} (${KINDS[b.kind].what}) · needs ${b.memoryGB} GB of memory`)
+  const folder = path.join(dir(b), 'gguf')
+  const missing = []
+  for (const p of b.parts) if (!(await exists(path.join(folder, p.as)))) missing.push(p)
+  if (missing.length) {
+    // Ollama copies the parts into its own folder, so on the same disk it needs the space twice for a moment
+    await fs.mkdir(folder, { recursive: true })
+    const free = await fs.statfs(folder).then((s) => s.bavail * s.bsize, () => Infinity)
+    const need = b.gb * 1e9 * 1.05
+    if (free < need) {
+      print(`  ${b.name} needs about ${b.gb} GB and the disk it goes on has ${(free / 1e9).toFixed(1)} GB free; make room, or choose a models folder on a bigger drive (models folder <path>)`)
+      return false
+    }
+  }
+  for (const p of missing) {
+    const dest = path.join(folder, p.as)
+    const url = `https://huggingface.co/${b.repo}/resolve/main/${p.file}`
+    print(`▸ curl -fL --create-dirs -o ${path.relative(path.dirname(WORKSPACE), dest)}.part ${url}`)
+    if (!(await curl(b.name, url, dest))) {
+      print(`  ${p.file} didn't download; run model get ${b.name} again to carry on`)
+      return false
+    }
+    await fs.rename(`${dest}.part`, dest)
+  }
+  const declared = await hubLicense(b.repo)
+  const license = declared === 'apache-2.0' ? 'Apache 2.0' : (declared ?? b.license)
+  // The Modelfile sits beside the parts' folder, and Ollama is given its real path: a FROM that climbs
+  // out of the Modelfile's folder (as ../tools does when tools is a link to a models folder) is refused.
+  const modelfile = `workspace/tools/${b.name}/Modelfile`
+  print(`▸ write ${modelfile}   (FROM ./gguf, the folder: Ollama reads a split GGUF's parts together)`)
+  await fs.writeFile(path.join(dir(b), 'Modelfile'), `# ${b.repo}: made by Variable Machine (model get ${b.name})\nFROM ./gguf\nLICENSE """${license}"""\n`)
+  print(`▸ ollama create ${b.tag} -f ${modelfile}`)
+  // straight to ollama, not through the ollama command, which keeps -f inside workspace/ as the link resolves
+  if (!(await spawnStreamed('ollama', ['create', b.tag, '-f', await fs.realpath(path.join(dir(b), 'Modelfile'))]))) return false
+  broadcast({ type: 'ollama.changed', model: b.tag, change: 'created' })
+  print(`▸ delete workspace/tools/${b.name}/gguf   (${b.gb} GB: Ollama has its own copy now)`)
+  await fs.rm(folder, { recursive: true, force: true })
+  const manifest = {
+    name: b.name,
+    kind: 'tool-model',
+    modelKind: b.kind,
+    created: new Date().toISOString(),
+    license,
+    licenseChecked: !!declared,
+    inputs: b.parts.map((p) => `https://huggingface.co/${b.repo}/resolve/main/${p.file}`),
+    command: [`model get ${b.name}`, `ollama create ${b.tag} -f ${modelfile}`],
+    runsIn: 'Ollama',
+    ollama: b.tag,
+    memoryGB: b.memoryGB,
+  }
+  await fs.writeFile(path.join(dir(b), 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+  print(`  ◂ ${b.tag} in Ollama · license ${license}${declared ? ' (read from Hugging Face)' : ' (expected; Hugging Face did not say)'}`)
+  broadcast({ type: 'workspace.changed', path: `tools/${b.name}/manifest.json`, kind: 'add' })
+  return true
+}
+
 export const trackerPresent = (t: TrackerModel) => exists(path.join(dir(t), 'manifest.json'))
 
 /** A tracker for the gesture tab: its one .task file from MediaPipe's model store. */
@@ -258,6 +330,7 @@ export async function modelCommand(args: string[]): Promise<boolean> {
     for (const t of TOOL_MODELS) print(`  ${(await toolPresent(t)) ? '●' : '○'} ${t.name.padEnd(12)} ${t.kind} · ${t.action} · ${t.repo} · ${t.license} · ${t.mb} MB`)
     for (const t of TRACKER_MODELS) print(`  ${(await trackerPresent(t)) ? '●' : '○'} ${t.name.padEnd(12)} ${t.kind} · ${t.file} · ${t.license} · ${t.mb} MB`)
     for (const s of SEE_MODELS) print(`  ${(await seePresent(s)) ? '●' : '○'} ${s.name.padEnd(12)} ${s.kind} · ${s.tag} in Ollama · ${s.repo} · ${s.license} · ${s.mb} MB`)
+    for (const b of BIG_MODELS) print(`  ${(await bigPresent(b)) ? '●' : '○'} ${b.name.padEnd(12)} ${b.kind} · ${b.tag} in Ollama · ${b.repo} · ${b.license} · ${b.gb} GB · needs ${b.memoryGB} GB of memory`)
     for (const e of ENCODER_MODELS) print(`  ${(await encoderPresent(e)) ? '●' : '○'} ${e.name.padEnd(12)} ${e.kind} · ${e.repo} · ${e.license} · ${e.mb} MB`)
     print('  ● here   ○ not downloaded: model get <name>')
     return true
@@ -266,11 +339,13 @@ export async function modelCommand(args: string[]): Promise<boolean> {
   if (sub === 'get' && t && !rest.length) return locked(t.name, () => get(t))
   const s = name ? SEE_MODELS.find((x) => x.name === name) : undefined
   if (sub === 'get' && s && !rest.length) return locked(s.name, () => getSee(s))
+  const big = name ? BIG_MODELS.find((x) => x.name === name) : undefined
+  if (sub === 'get' && big && !rest.length) return locked(big.name, () => getBig(big))
   const tr = name ? trackerModel(name) : undefined
   if (sub === 'get' && tr && !rest.length) return locked(tr.name, () => getTracker(tr))
   const e = name ? encoderModel(name) : undefined
   if (sub === 'get' && e && !rest.length) return locked(e.name, () => getEncoder(e))
   if (sub === 'get' && name && !rest.length && HF_BASES.some((b) => b.id === name)) return getBase(name)
-  print(`usage: model list | model get <${[...TOOL_MODELS, ...TRACKER_MODELS, ...SEE_MODELS, ...ENCODER_MODELS].map((x) => x.name).join('|')}> | model get <${HF_BASES.map((b) => b.id).join('|')}>`)
+  print(`usage: model list | model get <${[...TOOL_MODELS, ...TRACKER_MODELS, ...SEE_MODELS, ...BIG_MODELS, ...ENCODER_MODELS].map((x) => x.name).join('|')}> | model get <${HF_BASES.map((b) => b.id).join('|')}>`)
   return false
 }

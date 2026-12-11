@@ -12,7 +12,7 @@ import Manifest, { Badge } from './Manifest'
 import CommandPreview from './CommandPreview'
 import ConfirmButton from './ConfirmButton'
 import { Explained } from '../explain/Explained'
-import { ENCODER_MODELS, KINDS, SEE_MODELS, TOOL_MODELS, TRACKER_MODELS, VOICE_MODELS } from '@shared/kinds'
+import { BIG_MODELS, ENCODER_MODELS, KINDS, SEE_MODELS, TOOL_MODELS, TRACKER_MODELS, VOICE_MODELS } from '@shared/kinds'
 import { TrackerCard } from './MovePanel'
 import { VoiceCard } from './VoicePanel'
 import ToolCard, { EncoderCard, KindLine } from './ToolCard'
@@ -268,7 +268,17 @@ const SEE_LIBRARY: LibraryModel[] = SEE_MODELS.map((s) => ({
   trainsAs: s.hf,
   get: s.name,
 }))
-const LIBRARY = [...OLLAMA_LIBRARY, ...SEE_LIBRARY]
+/** The big language models, as library entries: made by `model get`, from their parts on Hugging Face. */
+const BIG_LIBRARY: LibraryModel[] = BIG_MODELS.map((b) => ({
+  tag: b.tag,
+  license: b.license,
+  open: true,
+  role: `writes; needs ${b.memoryGB} GB of memory; not trained here`,
+  maker: b.maker,
+  builtFor: b.builtFor,
+  get: b.name,
+}))
+const LIBRARY = [...OLLAMA_LIBRARY, ...SEE_LIBRARY, ...BIG_LIBRARY]
 
 export default function ModelsPanel({ onChat, onModelfile }: Props) {
   const { models, error } = useOllamaModels()
@@ -422,7 +432,8 @@ export default function ModelsPanel({ onChat, onModelfile }: Props) {
         ) : (
           <span className="label label--muted">
             {l.license} (listed){heavy ? ' · heavy on a 16GB Mac: better on an instructor machine' : ''}
-            {l.get ? ` · about ${SEE_MODELS.find((x) => x.name === l.get)?.mb} MB · not in Ollama's library, so it is downloaded as two files and made with ollama create` : ''}
+            {l.get && SEE_MODELS.some((x) => x.name === l.get) ? ` · about ${SEE_MODELS.find((x) => x.name === l.get)?.mb} MB · not in Ollama's library, so it is downloaded as two files and made with ollama create` : ''}
+            {l.get && BIG_MODELS.some((x) => x.name === l.get) ? ((b) => ` · about ${b.gb} GB to download · needs a Mac with ${b.memoryGB} GB of memory${(status?.tier ?? '16') === '16' ? ', more than this one has' : ''} · two files from Hugging Face, made with ollama create`)(BIG_MODELS.find((x) => x.name === l.get)!) : ''}
           </span>
         )}
         {vars.length > 0 && (
@@ -463,6 +474,12 @@ export default function ModelsPanel({ onChat, onModelfile }: Props) {
 
       <h2 className="panel__title label">library · pull to use</h2>
       <div className="cards">{rest.map(card)}</div>
+
+      <h2 className="panel__title label">large · for a Mac with 32 GB or more</h2>
+      <p className="models-intro">
+        A much bigger model, shrunk to fit: the teacher that writes and judges training rows for the small models, and the ceiling to compare them against in Chat. It isn't in Ollama's library as one file, so model get downloads its parts and makes it with ollama create. It can't be trained here.
+      </p>
+      <div className="cards">{BIG_LIBRARY.map(card)}</div>
 
       {others.length > 0 && (
         <>

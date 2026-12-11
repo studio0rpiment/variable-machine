@@ -293,6 +293,53 @@ export const SEE_MODELS: SeeModel[] = [
   },
 ]
 
+/**
+ * A language model too big to pull as one file from Ollama's library: its parts
+ * from Hugging Face into workspace/tools/<name>/gguf/, made into an Ollama model
+ * with `ollama create` from that folder, and the parts then deleted (Ollama keeps
+ * its own copy). It can be used and steered here, not trained.
+ */
+export interface BigModel {
+  /** the folder under workspace/tools/ and the word in `model get <name>` */
+  name: string
+  kind: 'writes'
+  /** what it is called in Ollama once made */
+  tag: string
+  repo: string
+  /** each part's path in the repo, and its name in the folder Ollama reads: a split GGUF is <name>-0000n-of-0000m.gguf */
+  parts: { file: string; as: string }[]
+  license: string
+  maker: string
+  builtFor: string
+  params: string
+  /** about how much it downloads, in GB */
+  gb: number
+  /** the least memory it runs in, in GB */
+  memoryGB: number
+}
+
+export const BIG_MODELS: BigModel[] = [
+  {
+    name: 'qwen4-35b',
+    kind: 'writes',
+    tag: 'qwen4-gsq:35b',
+    repo: 'ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF',
+    parts: [
+      { file: 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf', as: 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf' },
+      // the n-gram table, the same for every build, is the split's second file
+      { file: 'ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf', as: 'Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf' },
+    ],
+    license: 'Apache 2.0',
+    maker: 'Alibaba (Qwen team), 2026; shrunk to about 3 bits a weight by ISTA DASLab',
+    builtFor: 'A large model made small: 35 billion parameters, of which 3 billion work on each word, so it answers about as fast as a 3B model. (Ollama counts 56 billion: it adds a 20-billion-entry table of word sequences, read from the disk, not held in memory.) Shrunk from 69 GB to 14 GB in memory, it scores about the same as the original on its makers\' tests. Here it is the teacher and the ceiling: it writes and judges training rows for the small models, and shows in Chat what a much bigger model does with the same question. It can\'t be trained here.',
+    params: '35B (3B at a time)',
+    gb: 37.3,
+    memoryGB: 32,
+  },
+]
+
+export const bigModel = (name: string) => BIG_MODELS.find((b) => b.name === name || b.tag === name)
+
 export const seeModel = (name: string) => SEE_MODELS.find((s) => s.name === name || s.tag === name || s.hf === name)
 
 /**
