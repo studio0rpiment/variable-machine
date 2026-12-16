@@ -1107,6 +1107,11 @@ export async function searchEuropeana(q: string, n: number, key: string | undefi
  * written agreement; it has no search page), the AURORA ARchive (it didn't
  * answer), ArtStation (a commercial portfolio site, not an archive) and CIFRA
  * (a streaming platform and marketplace for digital art, with accounts).
+ *
+ * StoryCorps (checked 16 December 2026) is an archive of recorded
+ * conversations, not of art: its terms of use (section IV) bar automated tools
+ * that collect information, and its robots.txt says no to training AI models.
+ * Its search is ?s=.
  */
 export interface ClosedArchive {
   name: string
@@ -1115,12 +1120,15 @@ export interface ClosedArchive {
   /** what the link is: its own search, or a web search of its pages */
   how?: string
   search?: (q: string) => string
+  /** not an art archive: what you add from it isn't labelled Art */
+  notArt?: true
 }
 const webSearch = (site: string) => (q: string) => `https://duckduckgo.com/?q=${encodeURIComponent(`site:${site} ${q}`)}`
 export const CLOSED: ClosedArchive[] = [
   { name: 'the Archive of Digital Art (ADA)', host: /(^|\.)digitalartarchive\.at$/, why: 'its robots.txt forbids every robot', how: 'a web search of its pages', search: webSearch('digitalartarchive.at') },
   { name: 'Media Art Xploration', host: /(^|\.)mediaartexploration\.org$/, why: 'its terms forbid any robot', how: 'its own search', search: (q) => `https://mediaartexploration.org/?s=${encodeURIComponent(q)}` },
   { name: "Rhizome's own site (its writing since 1996)", host: /^(www\.)?rhizome\.org$/, why: 'it answers scripts with a Cloudflare check', how: 'a web search of its pages', search: webSearch('rhizome.org') },
+  { name: 'the StoryCorps Archive', host: /(^|\.)storycorps\.org$/, why: 'its terms bar automated tools that collect information', how: 'its own search', search: (q) => `https://archive.storycorps.org/?s=${encodeURIComponent(q)}`, notArt: true },
   { name: 'ArtStation', host: /(^|\.)artstation\.com$/, why: 'it refuses scripts (403)' },
   { name: 'CIFRA', host: /(^|\.)cifra\.com$/, why: 'it answers scripts with a bot challenge' },
 ]

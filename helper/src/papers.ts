@@ -354,7 +354,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
     await writeJson(dir(name, 'manifest.json'), m)
     print(`  ◂ workspace/research/${name}/library.jsonl, searches.jsonl · next: papers screen ${name}`)
     if (failed.size) print(`  (${[...failed].join(', ')} answered with an error this time; the other sources were searched)`)
-    if (more.some((x) => x === 'media-art' || x === 'artbase' || x === 'europeana')) print(`  ${CLOSED.filter((a) => a.search).map((a) => a.name).join(', ')} refuse scripts: papers list gives a link to search each yourself`)
+    if (more.some((x) => x === 'media-art' || x === 'artbase' || x === 'europeana')) print(`  ${CLOSED.filter((a) => a.search && !a.notArt).map((a) => a.name).join(', ')} refuse scripts: papers list gives a link to search each yourself`)
     return true
   })
 }
@@ -574,7 +574,7 @@ async function addEntry(name: string, m: ResearchManifest, file: string, f: Retu
     from = `the text you saved: workspace/${rel}`
   }
   const closed = closedTo(url)
-  const art = 'artwork' in f.opts || !!closed
+  const art = 'artwork' in f.opts || (!!closed && !closed.notArt)
   const x: Item = {
     key: `u:${url}`,
     title,
@@ -840,7 +840,7 @@ function searchYourself(name: string, queries: string[]): string[] {
   return [
     '## Search it yourself',
     '',
-    `These archives refuse scripts, so Variable Machine fetches nothing from them. Each link is one of this research's searches, for you to open in your browser. Add what you find with papers add ${name} --url <its address> --title "…" --text "<its citation, or words from its page>".`,
+    `These archives refuse scripts, so Variable Machine fetches nothing from them. Each link is one of this research's searches, for you to open in your browser. Add what you find with papers add ${name} --url <its address> --title "…" --text "<its citation, words from its page, or your own note>".`,
     '',
     ...open.map((a) => `- **${a.name}** (${a.why}), ${a.how}: ${queries.slice(0, 8).map((q) => link(q, a.search!(q))).join(' · ')}`),
     '',
