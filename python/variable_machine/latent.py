@@ -1,7 +1,7 @@
 """The latent image of a collection: what a set of pictures holds that no single picture shows.
 
     python python/variable_machine/latent.py example <out folder>
-    python python/variable_machine/latent.py crop <screenshot folder> <out folder> [--grid]
+    python python/variable_machine/latent.py crop <screenshot folder> <out folder> [--grid | --single]   (neither: each screenshot looked at on its own)
     python python/variable_machine/latent.py make <image folder> <out folder> [--with taesd]
     python python/variable_machine/latent.py train <latent folder> <image folder> [--steps 800]
     python python/variable_machine/latent.py gallery <latent folder> <image folder> <out folder> [--brings 4]
@@ -105,7 +105,28 @@ SHOWN = 3  # axes decoded into pictures
 AXES_FROM = 30  # fewer pictures than this: no axis pictures (on 40 landscapes, axis 1 already changed with the half)
 GUIDANCE = 2.5  # how hard the decoder is pushed toward the embedding, away from a plain grey picture's
 STEPS = 30  # denoising steps per picture
-DEV = "mps" if torch.backends.mps.is_available() else "cpu"
+
+
+def device() -> str:
+    """The Mac's GPU (mps) on macOS 15 or later, else the CPU. torch 2.15's MPS calls an MPSNDArray method that
+    macOS 15 added (arrayViewWithShape:strides:); on macOS 14 the process dies there, past Python's reach
+    (Jack's M3, 16 December 2026). VM_DEVICE=cpu or VM_DEVICE=mps overrides."""
+    asked = os.environ.get("VM_DEVICE", "").lower()
+    if asked in ("cpu", "mps"):
+        return asked
+    if not torch.backends.mps.is_available():
+        return "cpu"
+    import platform
+
+    mac = platform.mac_ver()[0]
+    if mac and int(mac.split(".")[0]) < 15:
+        print(f"latent: this Mac runs macOS {mac}; the GPU path needs macOS 15 or later, so this runs on the CPU, several times slower. Update macOS to use the GPU.", file=sys.stderr)
+        return "cpu"
+    return "mps"
+
+
+DEV = device()
+HALF = torch.float16 if DEV == "mps" else torch.float32  # half precision on the GPU; the CPU draws only in full
 
 
 # What each part of the gallery page is like, in the media theory the card's texts come from. Each is a likeness:
@@ -158,17 +179,17 @@ def encode(files: list[Path], extra: list[Image.Image] = ()) -> tuple[np.ndarray
     except ImportError:
         from transformers import CLIPImageProcessor
 
-    enc = CLIPVisionModelWithProjection.from_pretrained(MODEL / "prior/image_encoder", dtype=torch.float16).to(DEV).eval()
+    enc = CLIPVisionModelWithProjection.from_pretrained(MODEL / "prior/image_encoder", dtype=HALF).to(DEV).eval()
     proc = CLIPImageProcessor.from_pretrained(MODEL / "prior/image_processor")
     out = []
     t = time.time()
     with torch.no_grad():
         for i in range(0, len(files), 16):
             ims = [open_image(f) for f in files[i : i + 16]]
-            px = proc(images=ims, return_tensors="pt").pixel_values.to(DEV, torch.float16)
+            px = proc(images=ims, return_tensors="pt").pixel_values.to(DEV, HALF)
             out.append(enc(pixel_values=px).image_embeds.float().cpu().numpy())
             print(f"  encoded {min(i + 16, len(files))}/{len(files)}", flush=True)
-        ex = enc(pixel_values=proc(images=list(extra), return_tensors="pt").pixel_values.to(DEV, torch.float16)).image_embeds.float().cpu().numpy() if extra else np.zeros((0, 1280))
+        ex = enc(pixel_values=proc(images=list(extra), return_tensors="pt").pixel_values.to(DEV, HALF)).image_embeds.float().cpu().numpy() if extra else np.zeros((0, 1280))
     del enc
     if DEV == "mps":
         torch.mps.empty_cache()
@@ -176,7 +197,7 @@ def encode(files: list[Path], extra: list[Image.Image] = ()) -> tuple[np.ndarray
     return np.concatenate(out), ex
 
 
-def decoder(dtype=torch.float16, lora: Path | None = None):
+def decoder(dtype=HALF, lora: Path | None = None):
     from diffusers import KandinskyV22Pipeline
 
     pipe = KandinskyV22Pipeline.from_pretrained(MODEL / "decoder", dtype=dtype).to(DEV)
@@ -243,7 +264,7 @@ def drawer(latent: Path, z, dtype=None):
         vae = taesd()
         return lambda v, seed=0: taesd_draw(vae, v)
     lora = latent / "lora.safetensors"
-    pipe = decoder(dtype or (torch.float32 if lora.exists() else torch.float16), lora if lora.exists() else None)
+    pipe = decoder(dtype or (torch.float32 if lora.exists() else HALF), lora if lora.exists() else None)
     length, grey = float(z["length"]), z["grey"]
 
     def d(v, seed=0):
@@ -440,28 +461,35 @@ def crop_grid(im: Image.Image) -> list[list[int]]:
     return boxes
 
 
-def crop(folder: Path, out: Path, grid: bool) -> None:
+GRID_AT_LEAST = 4  # thumbnails found in a screenshot before it is taken for a grid; fewer, and it is one picture
+
+
+def crop(folder: Path, out: Path, how: str = "auto") -> None:
+    """Each screenshot cut down to its pictures, into out. how: "grid" (every screenshot a grid of thumbnails),
+    "single" (one picture each), or "auto": each screenshot looked at on its own, a grid if the lines between
+    thumbnails are found in it, else one picture. So a student doesn't have to say which kind they took."""
     files = pictures(folder)
     out.mkdir(parents=True, exist_ok=True)
     made = []
     for f in files:
         im = open_image(f)
-        if grid:
-            boxes = crop_grid(im)
+        boxes = crop_grid(im) if how != "single" else []
+        if how == "grid" or len(boxes) >= GRID_AT_LEAST:
             for j, b in enumerate(boxes):
                 name = f"{f.stem}-{j + 1:02d}.png"
                 im.crop(b).save(out / name)
                 made.append({"file": name, "from": f.name, "box": b, "found": "grid"})
             why = "" if boxes else ": no lines between thumbnails found. A zoomed-out view (Years, Months, or many small columns) has none: zoom in to 3 or 5 columns"
-            print(f"  {f.name}: {len(boxes)} thumbnails{why}", flush=True)
+            print(f"  {f.name}: a grid, {len(boxes)} thumbnails{why}", flush=True)
         else:
-            b, how = crop_screen(im)
+            b, found = crop_screen(im)
             name = f"{f.stem}.png"
             im.crop(b).save(out / name)
-            made.append({"file": name, "from": f.name, "box": b, "found": how})
-            print(f"  {f.name}: {how} {b[2] - b[0]}×{b[3] - b[1]}", flush=True)
-    (out / "crops.json").write_text(json.dumps({"from": str(folder), "grid": grid, "crops": made}, indent=1) + "\n")
-    print(f"  ◂ {len(made)} pictures into {out}; check them: a picture with large plain areas can be cut short", flush=True)
+            made.append({"file": name, "from": f.name, "box": b, "found": found})
+            print(f"  {f.name}: one picture ({found}) {b[2] - b[0]}×{b[3] - b[1]}", flush=True)
+    grids = sum(1 for f in files if any(m["from"] == f.name and m["found"] == "grid" for m in made))
+    (out / "crops.json").write_text(json.dumps({"from": str(folder), "how": how, "grid": grids > 0, "grids": grids, "screenshots": len(files), "crops": made}, indent=1) + "\n")
+    print(f"  ◂ {len(made)} pictures into {out}: {grids} of {len(files)} screenshots were grids; check them: a picture with large plain areas can be cut short", flush=True)
 
 
 
@@ -785,9 +813,9 @@ def prior_pipe():
         from transformers import CLIPImageProcessor
     if not (PRIOR / "prior/prior/diffusion_pytorch_model.safetensors").exists():
         sys.exit("latent example: drawing from words needs Kandinsky's prior: model get kandinsky-prior (6.9 GB, Apache 2.0)")
-    enc = CLIPVisionModelWithProjection.from_pretrained(MODEL / "prior/image_encoder", dtype=torch.float16)
+    enc = CLIPVisionModelWithProjection.from_pretrained(MODEL / "prior/image_encoder", dtype=HALF)
     proc = CLIPImageProcessor.from_pretrained(MODEL / "prior/image_processor")
-    pipe = KandinskyV22PriorPipeline.from_pretrained(PRIOR / "prior", image_encoder=enc, image_processor=proc, dtype=torch.float16).to(DEV)
+    pipe = KandinskyV22PriorPipeline.from_pretrained(PRIOR / "prior", image_encoder=enc, image_processor=proc, dtype=HALF).to(DEV)
     pipe.set_progress_bar_config(disable=True)
     return pipe
 
@@ -895,7 +923,7 @@ def text_encoder():
 
     if not (PRIOR / "prior/text_encoder/model.safetensors").exists():
         return None
-    enc = CLIPTextModelWithProjection.from_pretrained(PRIOR / "prior/text_encoder", dtype=torch.float16).to(DEV).eval()
+    enc = CLIPTextModelWithProjection.from_pretrained(PRIOR / "prior/text_encoder", dtype=HALF).to(DEV).eval()
     tok = CLIPTokenizer.from_pretrained(PRIOR / "prior/tokenizer")
     return enc, tok
 
@@ -1217,7 +1245,7 @@ def main(argv: list[str]) -> None:
     elif len(pos) == 2 and pos[0] == "example":
         example(Path(pos[1]))
     elif len(pos) == 3 and pos[0] == "crop":
-        crop(Path(pos[1]), Path(pos[2]), "--grid" in argv)
+        crop(Path(pos[1]), Path(pos[2]), "grid" if "--grid" in argv else "single" if "--single" in argv else "auto")
     elif len(pos) == 4 and pos[0] == "gallery":
         gallery(Path(pos[1]), Path(pos[2]), Path(pos[3]), opt("--brings", 4))
     elif len(pos) == 3 and pos[0] == "ways":

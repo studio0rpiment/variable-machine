@@ -254,8 +254,7 @@ function Schematic({ project, facts, route, f, view, sx, light, pick }: { projec
 /** Each kind of pictures in words: its name, its tab, and what it costs and changes. Literal keys, so the build can check every one is used. */
 const PICTURE_WORDS: Record<Pictures, () => { name: string; tab: string; time: string; disk: string; needs: string; changes: string }> = {
   example: () => ({ name: say('projects.latent.pictures.example'), tab: say('projects.latent.pictures.example.tab'), time: say('projects.latent.pictures.example.time'), disk: say('projects.latent.pictures.example.disk'), needs: say('projects.latent.pictures.example.needs'), changes: say('projects.latent.pictures.example.changes') }),
-  grid: () => ({ name: say('projects.latent.pictures.grid'), tab: say('projects.latent.pictures.grid.tab'), time: say('projects.latent.pictures.grid.time'), disk: say('projects.latent.pictures.grid.disk'), needs: say('projects.latent.pictures.grid.needs'), changes: say('projects.latent.pictures.grid.changes') }),
-  single: () => ({ name: say('projects.latent.pictures.single'), tab: say('projects.latent.pictures.single.tab'), time: say('projects.latent.pictures.single.time'), disk: say('projects.latent.pictures.single.disk'), needs: say('projects.latent.pictures.single.needs'), changes: say('projects.latent.pictures.single.changes') }),
+  screenshots: () => ({ name: say('projects.latent.pictures.screenshots'), tab: say('projects.latent.pictures.screenshots.tab'), time: say('projects.latent.pictures.screenshots.time'), disk: say('projects.latent.pictures.screenshots.disk'), needs: say('projects.latent.pictures.screenshots.needs'), changes: say('projects.latent.pictures.screenshots.changes') }),
   museum: () => ({ name: say('projects.latent.pictures.museum'), tab: say('projects.latent.pictures.museum.tab'), time: say('projects.latent.pictures.museum.time'), disk: say('projects.latent.pictures.museum.disk'), needs: say('projects.latent.pictures.museum.needs'), changes: say('projects.latent.pictures.museum.changes') }),
 }
 const DIFFUSION_WORDS: Record<Diffusion, () => [string, string]> = {
@@ -284,7 +283,7 @@ export function LatentDecisions({ project }: { project: Project }) {
   const { status } = useHelperState()
   const memory = status?.memoryGB ?? 16
   /** someone's own screenshots: a set to name, and private */
-  const screenshots = c.pictures === 'grid' || c.pictures === 'single'
+  const screenshots = c.pictures === 'screenshots'
 
   return (
     <section className="voice-decisions" aria-label={say('projects.latent.decisions')}>

@@ -164,7 +164,7 @@ to try the card first: a public-domain body of work (then crop nothing, and make
 ### Step: crop the screenshots
 `projects.latent.crop`
 
-cut each screenshot down to its picture, so the app's header, buttons and captions don't become part of the latent image (add --grid for screenshots of a grid: the Saved grid or the photo roll). Both sets are marked private
+cut each screenshot down to its pictures, so the app's header, buttons and captions don't become part of the latent image: a grid (the Saved grid or the photo roll) gives each thumbnail, a post its one picture; each screenshot is looked at on its own. Both sets are marked private
 
 ### Step: the texts
 `projects.latent.texts`
@@ -3820,65 +3820,35 @@ Kandinsky's prior (Apache 2.0); nobody's pictures: 45 written prompts for one ma
 
 the whole route runs as it will on real screenshots, crop included; nothing private: the sets can be zipped and shared
 
-### Screenshots of a grid
-`projects.latent.pictures.grid`
+### Your own screenshots
+`projects.latent.pictures.screenshots`
 
-screenshots of a grid
+your own screenshots
 
-### Screenshots of a grid: its tab
-`projects.latent.pictures.grid.tab`
+### Your own screenshots: its tab
+`projects.latent.pictures.screenshots.tab`
 
-a photo roll, or Instagram's Saved grid · image segmentation
+of your photo roll, Instagram's Saved grid, or posts, stories and reels · image segmentation
 
-### Screenshots of a grid: time
-`projects.latent.pictures.grid.time`
+### Your own screenshots: time
+`projects.latent.pictures.screenshots.time`
 
 a few minutes on the phone; the crop takes seconds
 
-### Screenshots of a grid: disk
-`projects.latent.pictures.grid.disk`
+### Your own screenshots: disk
+`projects.latent.pictures.screenshots.disk`
 
 a few MB
 
-### Screenshots of a grid: needs
-`projects.latent.pictures.grid.needs`
+### Your own screenshots: needs
+`projects.latent.pictures.screenshots.needs`
 
-screenshots zoomed to 3 or 5 columns; each gives 12 to 40 pictures
+a grid zoomed to 3 or 5 columns gives 12 to 40 pictures a screenshot; a post, story or reel gives one, so 15 or more of those
 
-### Screenshots of a grid: changes
-`projects.latent.pictures.grid.changes`
+### Your own screenshots: changes
+`projects.latent.pictures.screenshots.changes`
 
-adds a crop step: latent crop --grid cuts each thumbnail out
-
-### Screenshots of single posts
-`projects.latent.pictures.single`
-
-screenshots, one picture each
-
-### Screenshots of single posts: its tab
-`projects.latent.pictures.single.tab`
-
-posts, stories or reels · image segmentation
-
-### Screenshots of single posts: time
-`projects.latent.pictures.single.time`
-
-a minute a picture on the phone
-
-### Screenshots of single posts: disk
-`projects.latent.pictures.single.disk`
-
-a few MB
-
-### Screenshots of single posts: needs
-`projects.latent.pictures.single.needs`
-
-15 screenshots or more; tested on mock-ups only
-
-### Screenshots of single posts: changes
-`projects.latent.pictures.single.changes`
-
-adds a crop step: each screenshot cut down to its picture
+adds a crop step: it looks at each screenshot on its own, cuts every thumbnail out of a grid and a post down to its picture; mix them as you like
 
 ### A public-domain set
 `projects.latent.pictures.museum`
@@ -3928,7 +3898,7 @@ set name
 ### Where the screenshots and the crop go
 `projects.latent.set.about`
 
-The screenshots go into workspace/images/{set}; the pictures cut from them into workspace/images/{set}-pictures.
+This is the one place the set is named: every step below uses it. The screenshots go into workspace/images/{set}; the pictures cut from them into workspace/images/{set}-pictures. Cutting again puts the last cut in the Trash and keeps the name.
 
 ### Which diffusion model
 `projects.latent.decision.diffusion`
@@ -4110,15 +4080,10 @@ draw the example: 45 pictures of a made-up person's photo roll, from written pro
 
 bring in Hiroshige's prints, a public-domain body of work
 
-### Step: upload a grid
-`projects.latent.mode.uploadGrid`
+### Step: upload the screenshots
+`projects.latent.mode.upload`
 
-upload the screenshots of the grid into the set {set}: name the set, then add photos
-
-### Step: upload single screenshots
-`projects.latent.mode.uploadSingle`
-
-upload the screenshots, one picture each, into the set {set}: name the set, then add photos
+upload your screenshots into the set {set}, named above under "which pictures": add photos
 
 ### Step: whose pictures
 `projects.latent.mode.license`

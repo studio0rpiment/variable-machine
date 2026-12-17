@@ -27,7 +27,11 @@ const outputOf = (set: string, file: string, task: LookTask) => `outputs/${set}-
  * back to this page, which runs the model and saves the picture into
  * workspace/outputs/ with a record of what it was made from.
  */
-export default function LookPanel({ start }: { start?: { set: string; license?: string; make?: boolean; n: number } } = {}) {
+/**
+ * start: a project's step opens the set it is about. With lock, the project chose the set in one place (its
+ * decisions): the step shows that set and nothing to pick or name; a step that makes it (make) can add photos to it.
+ */
+export default function LookPanel({ start }: { start?: { set: string; license?: string; make?: boolean; lock?: boolean; n: number } } = {}) {
   const [here, setHere] = useState<Record<string, boolean>>({})
   const [sets, setSets] = useState<ImageSet[]>([])
   const [set, setSet] = useState('')
@@ -151,6 +155,10 @@ export default function LookPanel({ start }: { start?: { set: string; license?: 
       ) : (
       <>
       <div className="look-sets">
+        {start?.lock ? (
+          <span className="label">{`set: ${start.set}`}</span>
+        ) : (
+        <>
         <Explained id="look.set">
           <label className="field">
             <span className="label label--muted">set</span>
@@ -176,6 +184,10 @@ export default function LookPanel({ start }: { start?: { set: string; license?: 
             <input value={license} onChange={(e) => setLicense(e.target.value)} />
           </label>
         </Explained>
+        </>
+        )}
+        {(!start?.lock || start.make) && (
+        <>
         <Explained id="look.photos">
           <button type="button" className="text-button" onClick={() => file.current?.click()}>
             add photos
@@ -197,6 +209,8 @@ export default function LookPanel({ start }: { start?: { set: string; license?: 
             {camera ? 'close the camera' : 'take a photo'}
           </button>
         </Explained>
+        </>
+        )}
         {!start && !sets.some((x) => x.folder === 'classic-cv') && (
           <Explained id="look.example">
             <CommandPreview command="look example classic-cv" onRun={() => void run('example', 'look example classic-cv').then(() => setSet('classic-cv'))} running={busy === 'example'} label="add the example photos" />

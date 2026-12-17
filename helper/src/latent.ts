@@ -8,6 +8,7 @@ import { encoderPresent } from './tools.ts'
 import { IMAGE_EXT, encoderModel } from './shared/kinds.ts'
 import { PY_ENV, UV_LATENT } from './shared/recipes.ts'
 import { joinWords } from './shared/quote.ts'
+import { trashCommand } from './trash.ts'
 
 /**
  * `latent …`: the latent image of a collection, the picture a set of images
@@ -18,7 +19,8 @@ import { joinWords } from './shared/quote.ts'
  * Kandinsky's decoder turns the mean back into a picture.
  *
  *   latent example <set>                         a made-up person's photo roll, as three screenshots, to try the card: images/<set>/
- *   latent crop images/<screenshots> <set> [--grid]   screenshots cut down to the pictures in them: images/<set>/
+ *   latent crop images/<screenshots> <set>          screenshots cut down to the pictures in them: images/<set>/; each
+ *                                                  screenshot is looked at on its own, a grid or one picture (--grid or --single to say)
  *   latent make <name> images/<set> [--with taesd]   the latent image, its axes, the pixel average and the check: latents/<name>/
  *   latent train <name> [--steps 800]            the decoder learns the collection (LoRA), and draws the latent image again
  *   latent gallery <name> images/<set> [--brings 4]   every picture measured against it: outputs/<set>-<name>/
@@ -115,7 +117,7 @@ async function example(args: string[], line: string): Promise<boolean> {
   const { pos, opts } = flags(args)
   const [name] = pos
   if (!name || !NAME.test(name) || pos.length !== 1 || Object.keys(opts).length) {
-    print("usage: latent example <set>   (a made-up person's photo roll, as three screenshots, into workspace/images/<set>/; then latent crop images/<set> <set>-pictures --grid)")
+    print("usage: latent example <set>   (a made-up person's photo roll, as three screenshots, into workspace/images/<set>/; then latent crop images/<set> <set>-pictures)")
     return false
   }
   if (await exists(ws('images', name))) return print(`latent example: workspace/images/${name} exists; choose another name`), false
@@ -147,31 +149,45 @@ async function example(args: string[], line: string): Promise<boolean> {
           }
           await fs.writeFile(ws('images', name, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
           broadcast({ type: 'workspace.changed', path: `images/${name}/manifest.json`, kind: 'add' })
-          print(`  next: latent crop images/${name} ${name}-pictures --grid`)
+          print(`  next: latent crop images/${name} ${name}-pictures`)
         },
       },
     ],
   })
 }
 
-/** `latent crop images/<screenshots> <set> [--grid]`: each screenshot cut down to its picture (or, with --grid, a grid's thumbnails: Instagram's Saved grid or a photo roll), into images/<set>/. */
+/**
+ * `latent crop images/<screenshots> <set> [--grid | --single]`: the screenshots cut down to their pictures, into
+ * images/<set>/. Each screenshot is looked at on its own: a grid (a photo roll, Instagram's Saved grid) gives its
+ * thumbnails, anything else its one picture, so the student doesn't have to say which kind they took; --grid or
+ * --single says it for all of them. Cutting the same screenshots again moves the last cut to the Trash first, so
+ * the set keeps its name and the steps after it still fit.
+ */
 async function cropShots(args: string[], line: string): Promise<boolean> {
-  const grid = args.includes('--grid')
-  const { pos, opts } = flags(args.filter((a) => a !== '--grid'))
+  const how = args.includes('--grid') ? 'grid' : args.includes('--single') ? 'single' : 'auto'
+  const { pos, opts } = flags(args.filter((a) => a !== '--grid' && a !== '--single'))
   const [folder, name] = pos
   const from = SET.exec(folder ?? '')?.[1]
   if (!from || !name || !NAME.test(name) || pos.length !== 2 || Object.keys(opts).length) {
-    print('usage: latent example <set> | latent crop images/<screenshots> <set> [--grid]   (screenshots of posts, stories or reels cut down to their pictures, into workspace/images/<set>/; --grid: screenshots of a grid, the Saved grid or a photo roll, one picture a thumbnail)')
+    print('usage: latent example <set> | latent crop images/<screenshots> <set> [--grid | --single]   (screenshots cut down to their pictures, into workspace/images/<set>/: a grid, the Saved grid or a photo roll, gives one picture a thumbnail; a post, story or reel its one picture. Each screenshot is looked at on its own; --grid or --single says it for all)')
     return false
   }
   const n = (await images(from)).length
   if (!n) return print(`latent crop: no pictures in workspace/images/${from}`), false
-  if (await exists(ws('images', name))) return print(`latent crop: workspace/images/${name} exists; choose another name`), false
+  if (await exists(ws('images', name))) {
+    // cut from these screenshots before: cut again, the last cut to the Trash; any other set keeps its name
+    const before = await readJson<{ crop?: { from?: string } }>(ws('images', name, 'manifest.json'))
+    if (before?.crop?.from !== from) return print(`latent crop: workspace/images/${name} exists, and wasn't cut from images/${from}; choose another name`), false
+    print(`  images/${name} was cut from these screenshots before: it goes to the Trash, and they are cut again`)
+    if (!(await trashCommand([`images/${name}`]))) return false
+    broadcast({ type: 'workspace.changed', path: `images/${name}`, kind: 'unlinkDir' })
+    if (await exists(ws('latents', name))) print(`  latents/${name} was made from the last cut: trash latents/${name}, then make it again`)
+  }
   const out = `workspace/images/${name}`
-  const argv = [...UV_LATENT, 'python', SCRIPT, 'crop', `workspace/images/${from}`, out, ...(grid ? ['--grid'] : [])]
+  const argv = [...UV_LATENT, 'python', SCRIPT, 'crop', `workspace/images/${from}`, out, ...(how !== 'auto' ? [`--${how}`] : [])]
   return runRecipe({
     recipe: 'latent-crop',
-    params: { from, name, grid },
+    params: { from, name, how },
     outputs: [`${out}/crops.json`],
     steps: [
       { kind: 'spawn', argv, env: PY_ENV },
@@ -179,7 +195,8 @@ async function cropShots(args: string[], line: string): Promise<boolean> {
         kind: 'do',
         display: `write ${out}/manifest.json; screenshots are marked private, the example stays shared`,
         run: async () => {
-          const crops = await readJson<{ crops: { file: string }[] }>(ws('images', name, 'crops.json'))
+          const crops = await readJson<{ crops: { file: string }[]; grids?: number }>(ws('images', name, 'crops.json'))
+          const grids = crops?.grids ?? 0
           const src = ws('images', from, 'manifest.json')
           const srcM = await readJson<Record<string, unknown> & { example?: boolean }>(src)
           // the example is nobody's: its pictures are shared like any public set; anyone's screenshots stay private
@@ -189,10 +206,10 @@ async function cropShots(args: string[], line: string): Promise<boolean> {
             kind: 'images',
             created: new Date().toISOString(),
             ...(made ? { license: EXAMPLE_LICENSE, example: true } : { license: PRIVATE, private: true }),
-            about: `${crops?.crops.length ?? 0} pictures cut from ${n} screenshots in images/${from}${grid ? ' (a grid)' : ''}`,
+            about: `${crops?.crops.length ?? 0} pictures cut from ${n} screenshots in images/${from}${grids ? ` (${grids === n ? 'grids' : `${grids} of them grids`})` : ''}`,
             inputs: [`workspace/images/${from}`],
             command: [line, shown(argv)],
-            crop: { from, grid },
+            crop: { from, grid: grids > 0, grids, how },
           }
           await fs.writeFile(ws('images', name, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
           if (!made) {
@@ -536,6 +553,6 @@ export async function latentCommand(args: string[], line: string): Promise<boole
   if (sub === 'walk') return walk(rest, line)
   if (sub === 'room') return makeRoom(rest, line)
   if (sub === 'respond') return respond(rest)
-  print('usage: latent crop images/<screenshots> <set> [--grid] | latent make <name> images/<set> [--with taesd] | latent train <name> [--steps 800] | latent gallery <name> images/<set> [--brings 4] | latent ways <name> | latent themes <name> [--themes 5] | latent walk <name> --to theme-1 | latent room <name> [<text> …] | latent respond <name> --pick 3,7,12')
+  print('usage: latent crop images/<screenshots> <set> [--grid | --single] | latent make <name> images/<set> [--with taesd] | latent train <name> [--steps 800] | latent gallery <name> images/<set> [--brings 4] | latent ways <name> | latent themes <name> [--themes 5] | latent walk <name> --to theme-1 | latent room <name> [<text> …] | latent respond <name> --pick 3,7,12')
   return false
 }

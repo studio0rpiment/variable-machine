@@ -8,9 +8,9 @@ import { useSyncExternalStore } from 'react'
  * (workspace/images, raw, latents and outputs).
  */
 
-/** The pictures: the example (a made-up person's photo roll, drawn from prompts, to try the card first, as the dream reading has its demo deck), screenshots of a grid (a photo roll or Instagram's Saved grid), screenshots one picture each, or a public-domain body of work. */
-export type Pictures = 'example' | 'grid' | 'single' | 'museum'
-export const PICTURES: Pictures[] = ['example', 'grid', 'single', 'museum']
+/** The pictures: the example (a made-up person's photo roll, drawn from prompts, to try the card first, as the dream reading has its demo deck), the student's own screenshots (a grid, a photo roll or Instagram's Saved grid, or posts one picture each: the crop tells which, screenshot by screenshot), or a public-domain body of work. */
+export type Pictures = 'example' | 'screenshots' | 'museum'
+export const PICTURES: Pictures[] = ['example', 'screenshots', 'museum']
 /** the example's screenshots: images/example-roll; its pictures, cropped: images/example-roll-pictures */
 export const EXAMPLE_SET = 'example-roll'
 /** The model that draws the latent image: Kandinsky 2.2 (16 GB or more), or TAESD, a tiny autoencoder for an 8 GB Mac. */
@@ -76,6 +76,8 @@ const DEFAULTS: LatentChoices = {
 let choices: LatentChoices = DEFAULTS
 try {
   choices = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+  // grid and single were two choices until the crop told them apart itself
+  if ((choices.pictures as string) === 'grid' || (choices.pictures as string) === 'single') choices = { ...choices, pictures: 'screenshots' }
 } catch {
   // blocked storage: the defaults, for this visit
 }

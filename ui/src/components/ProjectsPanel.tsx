@@ -33,7 +33,7 @@ export interface Fill {
   /** the Chat tab: the models to put in its columns, in order; null leaves a column as it is */
   chat?: { models: (string | null)[] }
   /** the image segmentation tab: the set to open (a new one by that name, if it isn't there yet), and whose pictures they are */
-  look?: { set: string; license?: string; make?: boolean }
+  look?: { set: string; license?: string; make?: boolean; lock?: boolean }
 }
 
 /** One note of a step's walkthrough: the control it points at (its flag's id, or a data-guide marker) and what it says. */
@@ -1108,7 +1108,7 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
           commands: [joinWords(['latent', 'example', EXAMPLE_SET])],
           about: 25 * 60,
           done: !!has(EXAMPLE_SET),
-          fill: { look: { set: EXAMPLE_SET } },
+          fill: { look: { set: EXAMPLE_SET, lock: true } },
           parts: ['look.sets'],
         }
       : museum
@@ -1118,16 +1118,16 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
           node: 'photos',
           commands: [joinWords(['look', 'museum', 'Utagawa Hiroshige', 'hiroshige', '--limit', '100'])],
           done: !!has('hiroshige'),
-          fill: { look: { set: 'hiroshige' } },
+          fill: { look: { set: 'hiroshige', lock: true } },
           parts: ['look.sets'],
         }
       : {
-          name: c.pictures === 'grid' ? say('projects.latent.mode.uploadGrid', { set: shots }) : say('projects.latent.mode.uploadSingle', { set: shots }),
+          name: say('projects.latent.mode.upload', { set: shots }),
           tab: 'segmentation',
           node: 'photos',
           commands: [],
           done: !!has(shots),
-          fill: { look: { set: shots, license: say('projects.latent.mode.license'), make: true } },
+          fill: { look: { set: shots, license: say('projects.latent.mode.license'), make: true, lock: true } },
           parts: ['look.sets'],
         },
   ]
@@ -1136,12 +1136,13 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
       name: say('projects.latent.mode.crop'),
       tab: 'segmentation',
       node: 'crop',
-      commands: [joinWords(['latent', 'crop', `images/${shots}`, collection, ...(c.pictures !== 'single' ? ['--grid'] : [])])],
+      // each screenshot is looked at on its own, a grid or one picture; cutting again puts the last cut in the Trash
+      commands: [joinWords(['latent', 'crop', `images/${shots}`, collection])],
       about: 15,
       done: !!has(collection)?.crop,
       result: has(collection)?.about,
       // the screenshots until they are cut; then the pictures cut from them
-      fill: { look: { set: has(collection) ? collection : shots } },
+      fill: { look: { set: has(collection) ? collection : shots, lock: true } },
       parts: ['look.sets'],
     })
   steps.push({
@@ -1186,7 +1187,7 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
           ...(latent.ways && latent.model !== 'taesd' ? [{ path: lat('codes-average.png'), label: say('projects.latent.mode.showCodes') }] : []),
         ]
       : undefined,
-    fill: { look: { set: collection } },
+    fill: { look: { set: collection, lock: true } },
     parts: ['look.sets'],
   })
   if (c.look === 'set' && !taesd)
@@ -1239,7 +1240,7 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
     about: 3 * 60,
     done: !!measured,
     link: measured ? { path: `outputs/${measured.folder}/gallery.html`, label: say('projects.latent.open') } : undefined,
-    fill: { look: { set: against } },
+    fill: { look: { set: against, lock: true } },
     parts: ['look.sets'],
   })
   // the room: the installation's own page; it reads the texts brought in, and your own writing if chosen
