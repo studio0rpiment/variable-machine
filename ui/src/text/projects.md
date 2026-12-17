@@ -3531,6 +3531,11 @@ keep or skip each
 
 what you get
 
+### Caption: validate
+`projects.research.mode.capValidate`
+
+claims against quotes, records against Crossref
+
 ### Caption: data
 `projects.research.mode.capData`
 
@@ -3652,6 +3657,21 @@ summarise what you kept: each claim quotes the text it rests on
 `projects.research.mode.summariseFull`
 
 summarise what you kept from its full text: each claim quotes the text and says where (a page)
+
+### Step: validate
+`projects.research.mode.validate`
+
+validate: each record against Crossref, each claim against its quote (rules, then a checker model); a claim that fails either is given as its quote alone
+
+### Step: validate, what it found
+`projects.research.mode.validated`
+
+{held} of {claims} claims held back: given as their quote alone
+
+### Step: validate, against your readings
+`projects.research.mode.validatedRead`
+
+of {read} claims read against their quotes (by you, or by Claude in the worked examples): {caught} of {wrong} wrong ones caught, {alarms} right ones held back
 
 ### Step: the reading list, the last step
 `projects.research.mode.read`

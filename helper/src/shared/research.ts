@@ -1487,9 +1487,15 @@ export const CLAIM_CHECK_SYSTEM =
 export const CLAIM_CHECK_SCHEMA = { type: 'object', properties: { verdict: { type: 'string', enum: ['supported', 'not supported'] }, why: { type: 'string' } }, required: ['verdict', 'why'] }
 export const claimCheckInput = (claim: string, quote: string) => `Claim: ${claim}\nQuotation: "${quote}"`
 
-/** A claim as the reading list may give it: in its own words only if it passed every check, or a person said it is right. */
+/**
+ * A claim as the reading list may give it: in its own words only if it passed
+ * every check, or you said it is right (papers confirm). A reading by anyone
+ * can hold a claim back; only yours can let one through that the checks held
+ * back, so an AI model's reading (Claude's, in a starter) never does.
+ */
 export function claimHeld(c: Claim): string | undefined {
-  if (c.person) return c.person.verdict === 'wrong' ? `${c.person.by} said it is wrong${c.person.reason ? `: ${c.person.reason}` : ''}` : undefined
+  if (c.person?.verdict === 'wrong') return `${c.person.by} said it is wrong${c.person.reason ? `: ${c.person.reason}` : ''}`
+  if (c.person?.verdict === 'right' && c.person.by === 'you') return undefined
   if (!c.checked) return 'not checked yet (papers validate)'
   const why = [...c.checked.rules, ...(c.checked.model && c.checked.model.verdict !== 'supported' ? [`${c.checked.model.by}: ${c.checked.model.why}`] : [])]
   return why.length ? why.join('; ') : undefined

@@ -391,6 +391,8 @@ export interface ResearchFolder {
   added: number
   /** a class's pool: the students' research folders (papers pool) */
   pooled?: string[]
+  /** what papers validate found: claims held back, and against a person's readings (papers confirm) */
+  validated?: { claims: number; held: number; read?: number; wrong?: number; caught?: number; falseAlarms?: number }
 }
 
 async function readResearch(r: { folder: string; created?: string; runs?: unknown[]; pooled?: string[] }): Promise<ResearchFolder> {
@@ -420,6 +422,7 @@ async function readResearch(r: { folder: string; created?: string; runs?: unknow
     fullText: ds.filter((d) => d.summary?.some((c) => /page|characters|full text/.test(c.from))).length,
     added: (library.match(/"local":/g) ?? []).length,
     ...(r.pooled && { pooled: r.pooled }),
+    ...(files.includes('validate.json') && { validated: await readFile(`research/${r.folder}/validate.json`).then((t) => JSON.parse(t ?? '{}') as ResearchFolder['validated']).catch(() => undefined) }),
   }
 }
 
@@ -881,7 +884,8 @@ function researchRoute(h: Have, c: ResearchChoices): ResearchFacts {
   const parts = (...p: string[]) => ['data.papers', 'papers.pick', ...p]
   const listed = !!folder?.files.includes('reading-list.md')
 
-  const need = [...new Set([c.writer, c.ranker, c.screener, ...(c.second ? [c.secondScreener] : []), ...(c.summaries ? [c.summariser] : [])])]
+  // the checker model of papers validate is qwen3:4b
+  const need = [...new Set([c.writer, c.ranker, c.screener, ...(c.second ? [c.secondScreener] : []), ...(c.summaries ? [c.summariser] : []), 'qwen3:4b'])]
   // the sources besides scholarship, each its own flag; fields, comma-separated; both given on every run, since a run's flags replace the last run's
   const sourceFlags = c.sources.flatMap((s) => SOURCE_FLAG[s] ?? [])
   const fieldFlags = c.fields.length ? ['--fields', FIELD_LIST.filter((x) => c.fields.includes(x)).join(',')] : []
@@ -997,6 +1001,16 @@ function researchRoute(h: Have, c: ResearchChoices): ResearchFacts {
           },
         ]
       : []),
+    {
+      name: say('projects.research.mode.validate'),
+      tab: 'data',
+      node: 'validate',
+      commands: [joinWords(['papers', 'validate', at])],
+      done: !!folder?.files.includes('validate.json'),
+      result: folder?.validated ? [say('projects.research.mode.validated', { held: folder.validated.held, claims: folder.validated.claims }), folder.validated.read ? say('projects.research.mode.validatedRead', { read: folder.validated.read, caught: folder.validated.caught ?? 0, wrong: folder.validated.wrong ?? 0, alarms: folder.validated.falseAlarms ?? 0 }) : ''].filter(Boolean).join(' · ') : undefined,
+      fill: { data: { pick: 'new' } },
+      parts: parts('papers.list'),
+    },
     {
       name: c.take === 'list' ? say('projects.research.mode.read') : say('projects.research.mode.list'),
       tab: 'data',
@@ -1607,7 +1621,7 @@ export function useProjects(): Project[] | null {
   useEffect(load, [load])
   useHelperEvent(
     'workspace.changed',
-    useCallback((e) => (e.path.endsWith('manifest.json') || /^research\/[^/]+\/(screen\.json|reading-list\.md)$/.test(e.path) || e.path.startsWith('chat/') || e.path.startsWith('modelfiles/') || e.path.startsWith('uploads/') || /^data\/[^/]+\/check-/.test(e.path) || e.path.endsWith('labels.md') || /^dreams\/[^/]+\/(choice|latest|deck|guide)\.json$/.test(e.path) || e.kind === 'addDir' || e.kind === 'unlinkDir') && load(), [load]),
+    useCallback((e) => (e.path.endsWith('manifest.json') || /^research\/[^/]+\/(screen\.json|reading-list\.md|validate\.json)$/.test(e.path) || e.path.startsWith('chat/') || e.path.startsWith('modelfiles/') || e.path.startsWith('uploads/') || /^data\/[^/]+\/check-/.test(e.path) || e.path.endsWith('labels.md') || /^dreams\/[^/]+\/(choice|latest|deck|guide)\.json$/.test(e.path) || e.kind === 'addDir' || e.kind === 'unlinkDir') && load(), [load]),
   )
   return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream, mawazo)
 }

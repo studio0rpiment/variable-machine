@@ -44,7 +44,7 @@ interface Box {
   caption?: string
 }
 
-const VIEW = { x: 30, y: 30, w: 1170, h: 525 }
+const VIEW = { x: 30, y: 30, w: 1170, h: 570 }
 /** the folded strip: two rows, the pipeline and the point of view */
 const F = { h: 30, row1: 38, row2: 82, height: 90 }
 /** The strip's window on a laptop, in the map's units, and how close in it goes on a narrow screen (as Make Your Own's: lib/mapWidth). */
@@ -69,6 +69,7 @@ function boxes(): Record<string, Box> {
     screen: { name: 'screen', from: 'papers', b: [640, 200], s: [640, F.row1], caption: say('projects.research.mode.capScreen') },
     you: { name: 'you decide', from: 'papers', b: [820, 200], s: [820, F.row1], caption: say('projects.research.mode.capYou') },
     list: { name: 'reading list', a: at('reading-list'), b: [1000, 200], s: [1000, F.row1], caption: say('projects.research.mode.capList') },
+    validate: { name: 'validate', from: 'papers', b: [1000, 270], s: [1000, F.row1], kind: 'code', caption: say('projects.research.mode.capValidate') },
     writer: { name: '', from: 'models', b: [300, 80], s: [60, F.row2], kind: 'model', role: say('projects.research.role.writer') },
     ranker: { name: 'nomic-embed-text', from: 'models', b: [470, 80], s: [60, F.row2], kind: 'model', role: say('projects.research.role.ranker') },
     screener: { name: '', from: 'models', b: [640, 80], s: [60, F.row2], kind: 'model', role: say('projects.research.role.screener') },
@@ -145,7 +146,7 @@ const stateOf = (steps: Step[], i: number): State => {
 
 /** The boxes and wires a route uses, from the decisions. */
 function drawn(facts: ResearchFacts, view: boolean, overrides: boolean, pack: boolean, summaries: boolean, sources: Source[]) {
-  const on = new Set(['models', 'papers', 'search', 'rank', 'screen', 'you', 'list', 'writer', 'ranker', 'screener', ...sources.map((s) => `src-${s}`)])
+  const on = new Set(['models', 'papers', 'search', 'rank', 'screen', 'you', 'validate', 'list', 'writer', 'ranker', 'screener', ...sources.map((s) => `src-${s}`)])
   if (summaries) on.add('summariser')
   if (view) for (const id of ['data', overrides ? 'prefer' : 'train', 'adapters', ...(pack ? ['share'] : [])]) on.add(id)
   // the Start map's own wires the route lights, before it unfolds
@@ -277,6 +278,8 @@ function Schematic({ project, B, route, u, f, view, sx, light, pick }: { project
   }
   wires.push(line([R('papers'), L('search')], 'voice-band__route', stripped, 'papers-search'))
   for (const [a, b] of [['search', 'rank'], ['rank', 'screen'], ['screen', 'you'], ['you', 'list']]) wires.push(line([R(a), L(b)], 'voice-band__route', late, `${a}-${b}`))
+  // validate checks what the reading list gives: each claim against its quote, each record against Crossref
+  wires.push(line([[pos('validate')[0] + 75, pos('validate')[1]], [pos('list')[0] + 75, pos('list')[1] + boxH]], 'voice-band__route research-band__use', opened, 'validate-list'))
   for (const [m, to] of [['writer', 'search'], ['ranker', 'rank'], ['screener', 'screen'], ...(c.summaries ? [['summariser', 'list']] : [])]) {
     const p = pos(m)
     wires.push(line([[p[0] + 40, p[1] + boxH], [pos(to)[0] + 40, pos(to)[1]]], 'voice-band__route research-band__use', opened, `${m}-${to}`))
@@ -352,7 +355,7 @@ function Schematic({ project, B, route, u, f, view, sx, light, pick }: { project
           const isLit = id === light
           const built = !b.source || BUILT_SOURCES.has(b.source)
           const searched = !b.source || route.on.has(id)
-          const can = on && built && (at_.length > 0 || ['papers', 'models', 'search', 'screen', 'list', 'data', 'train', 'prefer', 'share', 'writer', 'ranker', 'screener', 'summariser'].includes(id) || !!b.source)
+          const can = on && built && (at_.length > 0 || ['papers', 'models', 'search', 'screen', 'validate', 'list', 'data', 'train', 'prefer', 'share', 'writer', 'ranker', 'screener', 'summariser'].includes(id) || !!b.source)
           // a box that opens: its name becomes the head of the column or row it holds, and comes back as the strip forms
           const headness = b.head ? clamp((u - 0.5) * 3) * (1 - clamp(f * 2)) : 0
           const target = at_.find((x_) => !x_.s.done) ?? at_[0]

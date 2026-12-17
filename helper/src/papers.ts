@@ -748,12 +748,23 @@ async function validateCommand(name: string, f: ReturnType<typeof flags>, line: 
   const kept = library.filter((x) => finalOf(screen[x.key]) === 'keep')
   return stoppable(async (signal) => {
     // 1. each record against its registry: a DOI's title, first author and year at Crossref, and any notice linked to it
-    const dois = kept.filter((x) => doiOf(x) && (again || !screen[x.key].record))
+    const dois = kept.filter((x) => doiOf(x) && (again || !screen[x.key].record?.ok))
     if (dois.length) print(`  ${dois.length} record${dois.length === 1 ? '' : 's'} against Crossref (title, first author, year, and any erratum or retraction)…`)
     for (const x of dois) {
       if (signal.aborted) throw new Error('stopped')
       const res = await get(`https://api.crossref.org/works/${encodeURIComponent(doiOf(x)!)}`, {}, true, 20_000).catch(() => null)
       const at = now()
+      // a DOI Crossref doesn't hold may be DataCite's: repositories, datasets, theses
+      if (res?.status === 404) {
+        const dc = await get(`https://api.datacite.org/dois/${encodeURIComponent(doiOf(x)!)}`, {}, true, 20_000).catch(() => null)
+        if (dc?.ok) {
+          const a = ((await dc.json()) as { data?: { attributes?: { titles?: { title?: string }[]; creators?: { familyName?: string; name?: string }[]; publicationYear?: number } } }).data?.attributes
+          const cr: CrossrefWork = { title: [a?.titles?.[0]?.title ?? ''], author: (a?.creators ?? []).map((p, i) => ({ family: p.familyName ?? p.name?.split(',')[0], sequence: i ? 'additional' : 'first' })), issued: a?.publicationYear ? { 'date-parts': [[a.publicationYear]] } : undefined }
+          const problems = recordProblems(x, cr).map((p) => p.replace("Crossref's", "DataCite's").replace('Crossref gives', 'DataCite gives'))
+          screen[x.key].record = { ok: !problems.length, problems, updates: [], via: 'DataCite', at }
+          continue
+        }
+      }
       if (!res?.ok) {
         screen[x.key].record = { ok: false, problems: [`Crossref ${res ? `answered ${res.status}` : 'gave no answer'}: check the DOI yourself at https://doi.org/${doiOf(x)}`], updates: [], via: 'Crossref', at }
         continue
@@ -794,12 +805,12 @@ async function validateCommand(name: string, f: ReturnType<typeof flags>, line: 
     const missed = decided.filter((d) => d.c.person!.verdict === 'wrong' && !flagged(d))
     const alarms = decided.filter((d) => d.c.person!.verdict === 'right' && flagged(d)).length
     const wrong = decided.filter((d) => d.c.person!.verdict === 'wrong').length
-    print(`  records: ${records.length - badRecords.length} of ${records.length} match Crossref${badRecords.length ? `; ${badRecords.length} don't (see each in the list)` : ''}${notices.length ? `; ${notices.length} with an erratum, correction or retraction` : ''}`)
+    print(`  records: ${records.length - badRecords.length} of ${records.length} match their registry (Crossref or DataCite)${badRecords.length ? `; ${badRecords.length} don't (see each in the list)` : ''}${notices.length ? `; ${notices.length} with an erratum, correction or retraction` : ''}`)
     const read = kept.filter((x) => !doiOf(x) && screen[x.key].page)
     if (read.length) print(`  pages without a DOI: ${read.filter((x) => screen[x.key].page!.names).length} of the ${read.length} a script could read name their title; open the others yourself`)
     print(`  claims: ${claims.length - held.length} of ${claims.length} given in the model's words; ${held.length} held back by the checks${claims.some(({ c }) => c.person) ? ' or a person' : ''}: the list gives their quote alone`)
     if (decided.length) {
-      print(`  against the ${decided.length} claim${decided.length === 1 ? '' : 's'} a person read (papers confirm): the checks caught ${caught} of the ${wrong} wrong, and held back ${alarms} of the ${decided.length - wrong} right`)
+      print(`  against the ${decided.length} claim${decided.length === 1 ? '' : 's'} read against ${decided.length === 1 ? 'its quote' : 'their quotes'} (${[...new Set(decided.map((d) => d.c.person!.by))].join(', ')}; papers confirm): the checks caught ${caught} of the ${wrong} wrong, and held back ${alarms} of the ${decided.length - wrong} right`)
       for (const d of missed) print(`    missed: ${d.c.claim.slice(0, 100)}`)
     } else print(`  read some claims against their quotes yourself (papers confirm), and this says how often the checks agree with you`)
     await writeJson(dir(name, 'validate.json'), { at: now(), model: model ?? null, claims: claims.length, held: held.length, records: records.length, recordsWrong: badRecords.length, notices: notices.length, ...(decided.length && { read: decided.length, wrong, caught, falseAlarms: alarms }) })
@@ -879,7 +890,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
       '',
       `${kept.length} kept of ${library.length} seen, from ${m.runs.length} run${m.runs.length === 1 ? '' : 's'} (the last on ${m.runs.at(-1)?.at.slice(0, 10)}). Every item was found by search code (${[...new Set(library.flatMap((x) => x.sources))].join(', ')}); a model wrote the searches, screened, and wrote any summaries. No model named an item.`,
       '',
-      `**The connections are yours.** Each item stands on its own here: a model's summary is of that one item, from its own text, and every quote in it is checked against that text. A claim is given in the model's words only when it passed papers validate (rules, and a checker model) or a person said it is right; otherwise only its quote is given, with why. Nothing in this list joins items together or says what they share; reading across them is your work.`,
+      `**The connections are yours.** Each item stands on its own here: a model's summary is of that one item, from its own text, and every quote in it is checked against that text. A claim is given in the model's words only when it passed papers validate (rules, and a checker model) or you said it is right (papers confirm); otherwise only its quote is given, with why. Nothing in this list joins items together or says what they share; reading across them is your work.`,
       '',
       `**To check any item outside Variable Machine:** each has a link (checked on ${day}), the source and the search that found it (its address and date), words from its own text with where they are, and who decided to keep it. Every search is in searches.md.${broken.length ? ` ${broken.length} link${broken.length === 1 ? '' : 's'} didn't work for a script; see each.` : ''}`,
       ...(proxy ? ['', `**Through your library:** each paper not free to read has a second link through your library's proxy (${proxy}); you sign in yourself, in your browser. Variable Machine never fetches through it.`] : []),
@@ -909,8 +920,8 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
                 '',
                 ...d.summary.map((c, i) => {
                   const held = claimHeld(c)
-                  const by = c.person ? `checked by ${c.person.by}` : `checked by the rules${c.checked?.model ? ` and ${c.checked.model.by}` : ''}`
-                  return held ? `- ${i + 1}. **Quote only:** “${c.quote}” (${c.from}). The model's claim was held back: ${held}.` : `- ${i + 1}. ${c.claim} > “${c.quote}” (${c.from}; ${by})`
+                  const by = [...(c.checked ? [`checked by the rules${c.checked.model ? ` and ${c.checked.model.by}` : ''}`] : []), ...(c.person ? [`read as ${c.person.verdict} by ${c.person.by}`] : [])].join('; ')
+                  return held ? `- ${i + 1}. **Quote only:** “${c.quote}” (${c.from}). The model's claim was held back: ${held.replace(/[.\s]+$/, '')}.` : `- ${i + 1}. ${c.claim} > “${c.quote}” (${c.from}; ${by})`
                 }),
               ]
             : []),
