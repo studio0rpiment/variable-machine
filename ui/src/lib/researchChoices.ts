@@ -12,15 +12,15 @@ import { useSyncExternalStore } from 'react'
 export type Take = 'list' | 'view'
 /** How a point of view is trained: from all your decisions (Train), or only from where you overrode the screener (Prefer). */
 export type TrainFrom = 'all' | 'overrides'
-/** Where it searches; every one is built. Media art, ArtBase and Europeana are the creative arts: Matters in Media Art, Rhizome's ArtBase, and the media art archives in Europeana (with the researcher's own key). Accounts are people's own accounts of illness and care (HEXI, Care Opinion and others): searched by the researcher, from links at the end of the reading list. */
-export type Source = 'scholarship' | 'feeds' | 'patents' | 'archives' | 'newspapers' | 'mediaArt' | 'artbase' | 'europeana' | 'accounts'
-export const SOURCES: Source[] = ['scholarship', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'accounts', 'feeds']
-export const BUILT_SOURCES = new Set<Source>(['scholarship', 'feeds', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'accounts'])
+/** Where it searches; every one is built. JSTOR is found through Crossref (its own search refuses scripts, so the reading list links to it). Media art, ArtBase and Europeana are the creative arts: Matters in Media Art, Rhizome's ArtBase, and the media art archives in Europeana (with the researcher's own key). Accounts are people's own accounts of illness and care (HEXI, Care Opinion and others): searched by the researcher, from links at the end of the reading list. */
+export type Source = 'scholarship' | 'jstor' | 'feeds' | 'patents' | 'archives' | 'newspapers' | 'mediaArt' | 'artbase' | 'europeana' | 'accounts'
+export const SOURCES: Source[] = ['scholarship', 'jstor', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'accounts', 'feeds']
+export const BUILT_SOURCES = new Set<Source>(['scholarship', 'jstor', 'feeds', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'accounts'])
 /** The flag on papers search for each source besides scholarship and feeds. */
-export const SOURCE_FLAG: Partial<Record<Source, string[]>> = { archives: ['--archive'], newspapers: ['--newspapers'], mediaArt: ['--media-art'], artbase: ['--artbase'], europeana: ['--europeana'], accounts: ['--accounts'], patents: ['--patents', 'us'] }
-/** The fields searches can be written for (papers search --fields); an item's field is its source's label. */
-export type Field = 'humanities' | 'sciences' | 'technology'
-export const FIELD_LIST: Field[] = ['humanities', 'sciences', 'technology']
+export const SOURCE_FLAG: Partial<Record<Source, string[]>> = { jstor: ['--jstor'], archives: ['--archive'], newspapers: ['--newspapers'], mediaArt: ['--media-art'], artbase: ['--artbase'], europeana: ['--europeana'], accounts: ['--accounts'], patents: ['--patents', 'us'] }
+/** The four fields every search is written for, always (not a choice: a topic is always looked for outside its own field); an item's field is its source's label. */
+export type Field = 'humanities' | 'sciences' | 'technology' | 'arts'
+export const FIELD_LIST: Field[] = ['humanities', 'sciences', 'technology', 'arts']
 /** What your library brings: its proxy for links, keys you hold, your own PDFs. */
 export type Library = 'proxy' | 'keys' | 'copies'
 export const LIBRARY_LIST: Library[] = ['proxy', 'keys', 'copies']
@@ -48,8 +48,6 @@ export interface ResearchChoices {
   summaries: boolean
   /** summaries from the full text (papers summarise --full-text), not the abstracts */
   fullText: boolean
-  /** the fields searches are written for; none is no pairing */
-  fields: Field[]
   /** what your library brings */
   library: Library[]
   /** whose decisions a point of view learns: yours, or the class's, pooled (papers pool) */
@@ -75,7 +73,6 @@ const DEFAULTS: ResearchChoices = {
   secondScreener: 'qwen3:1.7b',
   summaries: false,
   fullText: false,
-  fields: [],
   library: [],
   whose: 'mine',
   base: 'HuggingFaceTB/SmolLM2-360M-Instruct',
@@ -85,14 +82,14 @@ const DEFAULTS: ResearchChoices = {
 /**
  * Two cards follow the research bot, each with its own choices: the research
  * bot itself, and the endometriosis case study, which starts with every source
- * that needs no key and every field, so one topic is searched across science,
+ * that needs no key (every search covers all four fields), so one topic is searched across science,
  * art, culture and experience at once.
  */
 export type ResearchStore = 'research' | 'endometriosis'
 const KEYS: Record<ResearchStore, string> = { research: KEY, endometriosis: `${KEY}.endometriosis` }
 const START: Record<ResearchStore, ResearchChoices> = {
   research: DEFAULTS,
-  endometriosis: { ...DEFAULTS, sources: ['scholarship', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'accounts'], fields: [...FIELD_LIST], summaries: true },
+  endometriosis: { ...DEFAULTS, sources: ['scholarship', 'jstor', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'accounts'], summaries: true },
 }
 const load = (s: ResearchStore): ResearchChoices => {
   try {
@@ -130,8 +127,8 @@ export function chooseResearch<K extends keyof ResearchChoices>(k: K, v: Researc
   listeners.forEach((l) => l())
 }
 
-/** Add a field, a part of your library, or take it away; none is allowed. */
-export function toggleIn<K extends 'fields' | 'library'>(k: K, v: ResearchChoices[K][number]) {
+/** Add a part of your library, or take it away; none is allowed. */
+export function toggleIn<K extends 'library'>(k: K, v: ResearchChoices[K][number]) {
   const list = stores[current][k] as string[]
   chooseResearch(k, (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]) as ResearchChoices[K])
 }

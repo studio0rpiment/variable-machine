@@ -2104,7 +2104,7 @@ read one question's reading list; say whether a claim is right or wrong (papers 
 ### Name
 `projects.research.title`
 
-research bot
+Transversal Research Engine
 
 ### What it does
 `projects.research.does`
@@ -3141,6 +3141,16 @@ archives
 
 the Internet Archive's full text: books, journals, trade press, the Patent Office's Official Gazette
 
+### Source: JSTOR
+`projects.research.source.jstor`
+
+JSTOR
+
+### Source: JSTOR, about
+`projects.research.source.jstor.about`
+
+journals and books, many in the arts and humanities, found through Crossref and linked to their JSTOR pages; a full text needs your library's login. JSTOR's own search refuses scripts, so the reading list gives a link to each search there, for you to open
+
 ### Source: newspapers
 `projects.research.source.newspapers`
 
@@ -3209,7 +3219,7 @@ Choose any: each is searched, and what they find goes into one library and one r
 ### Decision: fields to pair
 `projects.research.decision.fields`
 
-fields to pair
+the four fields every search covers
 
 ### Field: the humanities
 `projects.research.field.humanities`
@@ -3219,7 +3229,7 @@ the humanities
 ### Field: the humanities, about
 `projects.research.field.humanities.about`
 
-history, art, music, philosophy, media studies
+history, philosophy, literature, media studies, the social sciences
 
 ### Field: the sciences
 `projects.research.field.sciences`
@@ -3229,7 +3239,7 @@ the sciences
 ### Field: the sciences, about
 `projects.research.field.sciences.about`
 
-physics, acoustics, physiology, psychology
+physics, acoustics, physiology, psychology, medicine
 
 ### Field: technology
 `projects.research.field.technology`
@@ -3241,10 +3251,20 @@ technology
 
 engineering, computer science, inventions
 
+### Field: arts and media arts
+`projects.research.field.arts`
+
+arts and media arts
+
+### Field: arts and media arts, about
+`projects.research.field.arts.about`
+
+artworks, music, performance, net art, video and sound art
+
 ### Fields, about
 `projects.research.fields.about`
 
-Searches are written for each field, and each gets its own share of what the screener reads. An item's field is the source's own label, never the model's; items with two or more are bridges.
+Not a choice: every search is written for all four fields, so a topic is always looked for outside its own field. Each field gets its own share of what the screener reads, so one field can't crowd out the others. An item's field is the source's own label, never the model's; items with two or more are bridges, and the reading list puts them first.
 
 ### Decision: your library
 `projects.research.decision.library`

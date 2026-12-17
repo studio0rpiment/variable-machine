@@ -6,15 +6,15 @@
  * newspapers, US patents (Google Patents pages, fetched by number only) and,
  * for the creative arts, Matters in Media Art's guidelines and Rhizome's
  * ArtBase; a model only writes the searches, screens and summarises. Nothing here asks a
- * model for a citation, and no field (humanities, sciences, technology) comes
+ * model for a citation, and no field (humanities, sciences, technology, arts) comes
  * from a model: it is read from the source's own label.
  *
  * Plain fetch and no Node modules, so it bundles for a web page and for Node.
  */
 
-/** The three fields searches can be written for, paired. An item's fields come from its source's labels (see fieldsOf). */
-export type Field = 'humanities' | 'sciences' | 'technology'
-export const FIELDS: Field[] = ['humanities', 'sciences', 'technology']
+/** The four fields every search is written for, so a topic is always looked for outside its own field. An item's fields come from its source's labels (see fieldsOf). */
+export type Field = 'humanities' | 'sciences' | 'technology' | 'arts'
+export const FIELDS: Field[] = ['humanities', 'sciences', 'technology', 'arts']
 
 /** One search that found an item: where, with what words, at which address (keys taken out), and when. */
 export interface Hit {
@@ -259,13 +259,15 @@ export function dedupe(items: Item[]): Item[] {
 /* ---------- fields, from the sources' own labels ---------- */
 
 /**
- * Which of the three fields a source's label belongs to. A fixed table, so a
+ * Which of the four fields a source's label belongs to. A fixed table, so a
  * student can read exactly how it is decided; the model has no part in it.
  * The humanities here take in the social sciences (OpenAlex's domain), except
  * psychology, which goes with the sciences.
  */
 const TECHNOLOGY = /^(engineering|chemical engineering|computer science|energy|patent)$/i
-const HUMANITIES = /^(arts and humanities|social sciences|art|history|philosophy|linguistics|sociology|political science|economics|business|education|law|geography|business, management and accounting|decision sciences|economics, econometrics and finance)$/i
+/** arts and media arts: the art sources' own label, Semantic Scholar's Art, and OpenAlex's arts subfields (which it files under Arts and Humanities) */
+const ARTS = /^(art|visual arts and performing arts|music|conservation|museology)$/i
+const HUMANITIES = /^(arts and humanities|social sciences|history|philosophy|linguistics|sociology|political science|economics|business|education|law|geography|business, management and accounting|decision sciences|economics, econometrics and finance)$/i
 const SCIENCES = /^(physical sciences|life sciences|health sciences|physics|chemistry|biology|medicine|mathematics|materials science|environmental science|geology|agricultural and food sciences|psychology|neuroscience|earth and planetary sciences)$/i
 
 export function fieldsOf(labels: string[]): Field[] {
@@ -276,6 +278,7 @@ export function fieldsOf(labels: string[]): Field[] {
     // arXiv's categories: cs.SD, eess.AS, physics.class-ph, q-bio.NC, econ.GN
     const ax = /^arXiv:\s*([a-z-]+)\./i.exec(l)?.[1]?.toLowerCase()
     if (ax) out.add(ax === 'cs' || ax === 'eess' ? 'technology' : ax === 'econ' ? 'humanities' : 'sciences')
+    else if (ARTS.test(word)) out.add('arts')
     else if (TECHNOLOGY.test(word)) out.add('technology')
     else if (SCIENCES.test(word)) out.add('sciences')
     else if (HUMANITIES.test(word) || HUMANITIES.test(domain)) out.add('humanities')
@@ -302,7 +305,7 @@ interface OaWork {
   ids?: { arxiv?: string }
   referenced_works?: string[]
   type?: string
-  topics?: { field?: { display_name?: string }; domain?: { display_name?: string } }[]
+  topics?: { subfield?: { display_name?: string }; field?: { display_name?: string }; domain?: { display_name?: string } }[]
 }
 
 const OA_FIELDS = 'id,doi,title,publication_year,cited_by_count,abstract_inverted_index,open_access,primary_location,authorships,type,topics'
@@ -335,7 +338,8 @@ function fromOpenAlex(w: OaWork, found: string, h?: Hit): Item | null {
     ...(w.type && { type: w.type }),
     sources: ['openalex'],
     found: [found],
-    labels: (w.topics ?? []).flatMap((t) => (t.field?.display_name ? [`OpenAlex: ${t.field.display_name}${t.domain?.display_name ? ` (${t.domain.display_name})` : ''}`] : [])),
+    // an arts subfield (music, the visual and performing arts…) is named with its field, so it counts as arts rather than humanities
+    labels: (w.topics ?? []).flatMap((t) => (t.field?.display_name ? [t.subfield?.display_name && ARTS.test(t.subfield.display_name) ? `OpenAlex: ${t.subfield.display_name} (${t.field.display_name})` : `OpenAlex: ${t.field.display_name}${t.domain?.display_name ? ` (${t.domain.display_name})` : ''}`] : [])),
     ...(h && { hits: [h] }),
   })
 }
@@ -488,10 +492,17 @@ interface CrWork {
 }
 
 /** Everything with a DOI. Abstracts only where the publisher deposited one. */
-export async function searchCrossref(q: string, n: number): Promise<Item[]> {
-  const url = `https://api.crossref.org/works?query=${encodeURIComponent(q)}&rows=${n}&select=DOI,title,abstract,author,issued,container-title,is-referenced-by-count,URL,type`
+/**
+ * Crossref's search; with jstor, only the works JSTOR registered (DOI prefix
+ * 10.2307), each linked to its page at JSTOR. JSTOR has no search a script may
+ * use (its robots.txt forbids /action), but its item pages (/stable/…) are open
+ * to one, and Crossref holds its records. Reading the full text needs your
+ * library's login.
+ */
+export async function searchCrossref(q: string, n: number, jstor = false): Promise<Item[]> {
+  const url = `https://api.crossref.org/works?query=${encodeURIComponent(q)}&rows=${n}${jstor ? '&filter=prefix:10.2307' : ''}&select=DOI,title,abstract,author,issued,container-title,is-referenced-by-count,URL,type`
   const res = await get(url)
-  const h = hit('crossref', q, url)
+  const h = hit(jstor ? 'jstor' : 'crossref', q, url)
   if (!res.ok) throw new Error(`Crossref answered ${res.status}${res.status === 429 ? ', too many requests' : ''}`)
   const d = (await res.json()) as { message?: { items?: CrWork[] } }
   return (d.message?.items ?? []).flatMap((w) =>
@@ -503,12 +514,12 @@ export async function searchCrossref(q: string, n: number): Promise<Item[]> {
             authors: (w.author ?? []).map((a) => a.name ?? [a.given, a.family].filter(Boolean).join(' ')).filter(Boolean),
             year: w.issued?.['date-parts']?.[0]?.[0] ?? undefined,
             venue: w['container-title']?.[0],
-            url: `https://doi.org/${w.DOI}`,
+            url: jstor ? `https://www.jstor.org/stable/${w.DOI.replace(/^10\.2307\//, '')}` : `https://doi.org/${w.DOI}`,
             doi: cleanDoi(w.DOI),
             cited: w['is-referenced-by-count'],
             kind: 'paper',
             ...(w.type && { type: w.type }),
-            sources: ['crossref'],
+            sources: [jstor ? 'jstor' : 'crossref'],
             found: [`search: ${q}`],
             hits: [h],
           }),
@@ -1139,12 +1150,15 @@ export interface ClosedArchive {
   search?: (q: string) => string
   /** not an art archive: what you add from it isn't labelled Art */
   notArt?: true
+  /** only its search refuses scripts: its item pages can be opened and checked (JSTOR's /stable/ pages) */
+  pagesOpen?: true
 }
 const webSearch = (site: string) => (q: string) => `https://duckduckgo.com/?q=${encodeURIComponent(`site:${site} ${q}`)}`
 export const CLOSED: ClosedArchive[] = [
   { name: 'the Archive of Digital Art (ADA)', host: /(^|\.)digitalartarchive\.at$/, why: 'its robots.txt forbids every robot', how: 'a web search of its pages', search: webSearch('digitalartarchive.at') },
   { name: 'Media Art Xploration', host: /(^|\.)mediaartexploration\.org$/, why: 'its terms forbid any robot', how: 'its own search', search: (q) => `https://mediaartexploration.org/?s=${encodeURIComponent(q)}` },
   { name: "Rhizome's own site (its writing since 1996)", host: /^(www\.)?rhizome\.org$/, why: 'it answers scripts with a Cloudflare check', how: 'a web search of its pages', search: webSearch('rhizome.org') },
+  { name: 'JSTOR', host: /(^|\.)jstor\.org$/, why: 'its robots.txt forbids scripts its search', how: 'its own search; a full text needs your library’s login', search: (q) => `https://www.jstor.org/action/doBasicSearch?Query=${encodeURIComponent(q)}`, notArt: true, pagesOpen: true },
   { name: 'the StoryCorps Archive', host: /(^|\.)storycorps\.org$/, why: 'its terms bar automated tools that collect information', how: 'its own search', search: (q) => `https://archive.storycorps.org/?s=${encodeURIComponent(q)}`, notArt: true },
   { name: 'Care Opinion', host: /(^|\.)careopinion\.org\.uk$/, why: 'it refuses scripts', notArt: true },
   { name: 'ArtStation', host: /(^|\.)artstation\.com$/, why: 'it refuses scripts (403)' },
@@ -1173,7 +1187,7 @@ export const ACCOUNTS: AccountsCollection[] = [
 export function closedTo(url: string): ClosedArchive | undefined {
   try {
     const host = new URL(url).host
-    return CLOSED.find((a) => a.host.test(host))
+    return CLOSED.find((a) => !a.pagesOpen && a.host.test(host))
   } catch {
     return undefined
   }
@@ -1292,7 +1306,7 @@ export async function followCitations(works: OaWork[], n: number, keys: Keys = {
  * US patents, whose numbers are read from what the
  * archive and the newspapers found (and from --patent).
  */
-export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase' | 'europeana' | 'accounts'
+export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase' | 'europeana' | 'accounts' | 'jstor'
 export async function searchMore(more: More[], queries: string[], per: number, opts: { patents?: string[]; keys?: Keys; say: (s: string) => void; stopped?: () => boolean; log: Searched[] }): Promise<Item[]> {
   const found: Item[] = []
   const run = async (source: string, search: string, job: () => Promise<Item[]>) => {
@@ -1326,6 +1340,7 @@ export async function searchMore(more: More[], queries: string[], per: number, o
     await each('internet archive', (q) => searchArchive(q, per))
     await each('archive full text', (q) => searchArchiveText(q, per))
   }
+  if (more.includes('jstor')) await each('jstor', (q) => searchCrossref(q, per, true))
   if (more.includes('newspapers')) await each('newspapers', (q) => searchNewspapers(q, Math.min(per, 20)))
   if (more.includes('media-art')) await each('media art', (q) => searchMediaArt(q, per))
   if (more.includes('artbase')) await each('rhizome artbase', (q) => searchArtbase(q, per))
@@ -1373,9 +1388,10 @@ export const QUERY_SCHEMA = { type: 'object', properties: { queries: { type: 'ar
 
 /** What each field's searches are written for: the words the writer model is given. */
 export const FIELD_WORDS: Record<Field, string> = {
-  humanities: 'the humanities and social sciences: history, art, music, philosophy, media studies',
-  sciences: 'the sciences: physics, acoustics, physiology, psychology',
+  humanities: 'the humanities and social sciences: history, philosophy, literature, media studies, sociology',
+  sciences: 'the sciences: physics, acoustics, physiology, psychology, medicine',
   technology: 'technology: engineering, computer science, inventions and patents',
+  arts: 'the arts and media arts: artworks, artists, exhibitions, music, performance, net art, video and sound art',
 }
 
 export function queryPrompt(topic: string, seeds: Item[], n: number, field?: Field) {

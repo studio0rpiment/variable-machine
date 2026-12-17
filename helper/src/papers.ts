@@ -72,7 +72,7 @@ import {
  * the searches, screens and summarises, and never supplies a citation. The
  * student's keep/skip decisions become a dataset for training a point of view.
  *
- *   papers search <name> --topic "…" --seed <doi|arXiv id|url> … [--feed <url>] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us] [--fields a,b]   → library.jsonl, searches.jsonl
+ *   papers search <name> --topic "…" --seed <doi|arXiv id|url> … [--feed <url>] [--jstor] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us]   → library.jsonl, searches.jsonl
  *   papers screen <name> [--embed <model>] [--as second]   similarity to the seeds, then the model: keep or skip, and why
  *   papers decide <name> <key> keep|skip [--reason "…"]   the student's own decision, over the model's
  *   papers add <name> uploads/<file>.pdf    your own copy, read in full
@@ -223,7 +223,7 @@ const recordLine = async (name: string, line: string) => {
 
 /* ---------- search ---------- */
 
-const MORE: More[] = ['archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents', 'accounts']
+const MORE: More[] = ['jstor', 'archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents', 'accounts']
 
 async function searchCommand(name: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
   const old = await readJson<ResearchManifest>(dir(name, 'manifest.json'))
@@ -239,16 +239,15 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
   const patentsAsked = f.one('patents')
   const more = given.length ? given : (old?.more as More[] | undefined) ?? []
   const patents = [...new Set([...(f.opts.patent ?? []).map(patentNumber).filter((x): x is string => !!x), ...(old?.patents ?? [])])]
-  const fieldsAsked = f.one('fields')
-  const fields = fieldsAsked !== undefined ? (fieldsAsked.split(',').map((x) => x.trim()) as Field[]) : (old?.fields ?? [])
-  const badField = fields.find((x) => !FIELDS.includes(x))
-  if (!topic.trim() || (!old && seeds.length < 2) || seeds.length > 5 || badField || (patentsAsked !== undefined && patentsAsked !== 'us') || (f.opts.patent ?? []).some((p) => !patentNumber(p))) {
-    if (badField) print(`papers search: ${badField} isn't a field; the fields are ${FIELDS.join(', ')}`)
+  // every search is written for all four fields, so a topic is always looked for outside its own field; --fields is no longer a choice
+  const fields: Field[] = [...FIELDS]
+  if (f.one('fields') !== undefined) print(`  every search is written for all four fields (${FIELDS.join(', ')}); --fields is no longer needed`)
+  if (!topic.trim() || (!old && seeds.length < 2) || seeds.length > 5 || (patentsAsked !== undefined && patentsAsked !== 'us') || (f.opts.patent ?? []).some((p) => !patentNumber(p))) {
     if (patentsAsked !== undefined && patentsAsked !== 'us') print('papers search: --patents us is the one there is; EPO (British, German and other patents) needs a key and is not built yet')
-    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--accounts] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
+    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--jstor] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--accounts] [--patents us] [--patent <number>]… [--queries 8] [--per 10]')
     print('  a seed is a paper or article you already know is relevant: a DOI (10.1145/…), an arXiv id (2504.07879), or its web address')
     print('  a feed is a Substack or a blog by its feed address: name.substack.com/feed')
-    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --europeana: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), with your own free key (papers keys) · --accounts: collections of people's own accounts of illness and care (HEXI, Health Experiences USA, Care Opinion, Leicester's oral histories), which you search yourself from links at the end of the reading list · --patents us: US patents by number, read from what those find, and any --patent US661619")
+    print("  --jstor: JSTOR's journals and books, found through Crossref (JSTOR's own search refuses scripts; the reading list links to it), each linked to its JSTOR page; a full text needs your library's login · --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --europeana: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), with your own free key (papers keys) · --accounts: collections of people's own accounts of illness and care (HEXI, Health Experiences USA, Care Opinion, Leicester's oral histories), which you search yourself from links at the end of the reading list · --patents us: US patents by number, read from what those find, and any --patent US661619")
     return false
   }
   if (patentsAsked !== undefined) more.includes('patents') || more.push('patents')
@@ -366,6 +365,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
     await writeJson(dir(name, 'manifest.json'), m)
     print(`  ◂ workspace/research/${name}/library.jsonl, searches.jsonl · next: papers screen ${name}`)
     if (failed.size) print(`  (${[...failed].join(', ')} answered with an error this time; the other sources were searched)`)
+    if (more.includes('jstor')) print("  JSTOR's own search refuses scripts: papers list gives a link to search it yourself, through your library's login")
     if (more.includes('accounts')) print(`  ${ACCOUNTS.map((a) => a.name).join(', ')}: collections of people's own accounts, never fetched by a script; papers list gives a link to search each yourself`)
     if (more.some((x) => x === 'media-art' || x === 'artbase' || x === 'europeana')) print(`  ${CLOSED.filter((a) => a.search && !a.notArt).map((a) => a.name).join(', ')} refuse scripts: papers list gives a link to search each yourself`)
     return true
@@ -913,7 +913,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
           `- **Where:** ${x.url}${link}${x.kind === 'artwork' && !x.sources.includes('your entry') ? ' · its page is free to view' : x.oa && x.oa !== x.url ? ` · free to read: ${x.oa}` : x.oa ? ' · free to read' : ' · the full text may be paywalled'}${x.licence ? ` · licence: ${x.licence}` : ''}${x.europeana ? ` · Europeana's record: https://www.europeana.eu/item${x.europeana}` : ''}${proxy && !x.oa && /^https?:/.test(x.url) ? ` · through your library: ${proxy}${x.url}` : ''}`,
           `- **Found:** in ${x.sources.join(', ')}${first ? `; by the search "${first.search}" in ${first.source}, ${first.at.slice(0, 10)}: ${first.address}` : `; ${x.found.slice(0, 2).join('; ')}`}${(x.hits?.length ?? 0) > 1 ? ` (and ${x.hits!.length - 1} more search${x.hits!.length === 2 ? '' : 'es'}: searches.md)` : ''}${x.cited ? ` · cited ${x.cited} times` : ''}`,
           ...(d.record ? [`- **Record:** ${d.record.ok ? `matches ${d.record.via} (title, first author, year), checked ${d.record.at.slice(0, 10)}` : `doesn't match ${d.record.via}: ${d.record.problems.join('; ')}`}${d.record.updates.length ? ` · ${d.record.via} links ${d.record.updates.join(', ')}: read ${d.record.updates.length === 1 ? 'it' : 'them'} before you cite this` : ''}`] : doiOf(x) ? ['- **Record:** not checked yet (papers validate)'] : d.page ? [`- **Record:** ${d.page.names ? 'its page names its title' : "its page, as a script reads it, doesn't name its title: open it and check"}, checked ${d.page.at.slice(0, 10)}`] : []),
-          ...(x.labels?.length ? [`- **Fields:** ${x.fields?.length ? x.fields.join(', ') : 'none of the three'}${isBridge(x) ? ' (a bridge)' : ''}, from ${x.labels.slice(0, 4).join('; ')}`] : []),
+          ...(x.labels?.length ? [`- **Fields:** ${x.fields?.length ? x.fields.join(', ') : 'none of the four'}${isBridge(x) ? ' (a bridge)' : ''}, from ${x.labels.slice(0, 4).join('; ')}`] : []),
           ...(x.quotes?.length ? ['- **In its own words:**', ...x.quotes.slice(0, 2).map((q) => `  > “${q.text.slice(0, 300)}${q.text.length > 300 ? '…' : ''}” (${q.where})`)] : []),
           ...(d.summary?.length
             ? [
@@ -1182,7 +1182,7 @@ export async function papersCommand(args: string[], line: string): Promise<boole
   const name = f.pos[0] ?? ''
   if (sub === 'keys') return keysCommand()
   const allowed: Record<string, string[]> = {
-    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'accounts', 'patents', 'patent', 'fields'],
+    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'jstor', 'archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'accounts', 'patents', 'patent', 'fields'],
     screen: ['model', 'top', 'again', 'embed', 'as'],
     decide: ['reason'],
     add: ['title', 'url', 'by', 'year', 'in', 'text', 'artwork'],
@@ -1195,7 +1195,7 @@ export async function papersCommand(args: string[], line: string): Promise<boole
     judge: [],
   }
   if (!sub || !(sub in allowed) || !NAME.test(name)) {
-    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--accounts] [--patents us] [--fields humanities,sciences,technology]   find items')
+    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--jstor] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--accounts] [--patents us]   find items')
     print('papers screen <name> [--top 40] [--embed <model>] [--as second --model <model>]   compare with the seeds, then the model: keep or skip, and why')
     print('papers decide <name> <key> keep|skip|undo [--reason "…"]   your decision, over the model\'s')
     print('papers add <name> uploads/<file>.pdf      your own copy, read in full')

@@ -11,7 +11,7 @@ import { trackerOf, type Tracker } from '@shared/gesture'
 import { useGestureChoices, type GestureChoices } from '../lib/gestureChoices'
 import { useVoiceChoices, type Approach, type VoiceChoices } from '../lib/voiceChoices'
 import { useMawazoChoices, type MawazoChoices, type MawazoWay } from '../lib/mawazoChoices'
-import { FIELD_LIST, SOURCE_FLAG, useResearchChoices, type ResearchChoices } from '../lib/researchChoices'
+import { SOURCE_FLAG, useResearchChoices, type ResearchChoices } from '../lib/researchChoices'
 import { EXAMPLE_SET, MEDIA_TEXTS, useLatentChoices, walkSlug, walkTarget, type LatentChoices } from '../lib/latentChoices'
 import { listModels } from '../lib/ollama'
 import { drawFlags as drawFlagsOf, QUALITIES, styleName, useDreamChoices, type DreamChoices, type LibraryText, type Quality } from '../lib/dreamChoices'
@@ -893,9 +893,8 @@ function researchRoute(h: Have, c: ResearchChoices, preset?: ResearchPreset): Re
 
   // the checker model of papers validate is qwen3:4b
   const need = [...new Set([c.writer, c.ranker, c.screener, ...(c.second ? [c.secondScreener] : []), ...(c.summaries ? [c.summariser] : []), 'qwen3:4b'])]
-  // the sources besides scholarship, each its own flag; fields, comma-separated; both given on every run, since a run's flags replace the last run's
+  // the sources besides scholarship, each its own flag, given on every run, since a run's flags replace the last run's (every search covers all four fields)
   const sourceFlags = c.sources.flatMap((s) => SOURCE_FLAG[s] ?? [])
-  const fieldFlags = c.fields.length ? ['--fields', FIELD_LIST.filter((x) => c.fields.includes(x)).join(',')] : []
   const lib = (k: 'proxy' | 'keys' | 'copies') => c.library.includes(k)
   const steps: Step[] = [
     {
@@ -927,8 +926,8 @@ function researchRoute(h: Have, c: ResearchChoices, preset?: ResearchPreset): Re
       tab: 'data',
       node: 'search',
       commands: folder
-        ? [joinWords(['papers', 'search', name, ...sourceFlags, ...fieldFlags, ...flag('--model', c.writer, 'qwen3:4b')])]
-        : [joinWords(['papers', 'search', at, '--topic', preset?.topic ?? '<topic>', ...(preset?.seeds ?? ['<doi>', '<doi>']).flatMap((d) => ['--seed', d]), ...(c.sources.includes('feeds') ? ['--feed', '<address>'] : []), ...sourceFlags, ...(c.sources.includes('patents') && !preset ? ['--patent', '<number>'] : []), ...fieldFlags, ...flag('--model', c.writer, 'qwen3:4b')])],
+        ? [joinWords(['papers', 'search', name, ...sourceFlags, ...flag('--model', c.writer, 'qwen3:4b')])]
+        : [joinWords(['papers', 'search', at, '--topic', preset?.topic ?? '<topic>', ...(preset?.seeds ?? ['<doi>', '<doi>']).flatMap((d) => ['--seed', d]), ...(c.sources.includes('feeds') ? ['--feed', '<address>'] : []), ...sourceFlags, ...(c.sources.includes('patents') && !preset ? ['--patent', '<number>'] : []), ...flag('--model', c.writer, 'qwen3:4b')])],
       done: !!folder,
       result: folder ? say('projects.research.mode.searched', { folder: name, runs: folder.runs }) : undefined,
       fill: { data: { pick: 'new' } },
@@ -1022,7 +1021,7 @@ function researchRoute(h: Have, c: ResearchChoices, preset?: ResearchPreset): Re
       name: c.take === 'list' ? say('projects.research.mode.read') : say('projects.research.mode.list'),
       tab: 'data',
       node: 'list',
-      commands: [joinWords(['papers', 'list', at, ...(lib('proxy') ? ['--proxy', '<your library’s prefix>'] : []), ...(c.fields.length > 1 ? ['--bridges-first'] : [])])],
+      commands: [joinWords(['papers', 'list', at, ...(lib('proxy') ? ['--proxy', '<your library’s prefix>'] : []), '--bridges-first'])],
       done: listed,
       fill: { data: { pick: 'new' } },
       parts: parts('papers.list'),

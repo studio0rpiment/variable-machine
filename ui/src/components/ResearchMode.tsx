@@ -90,6 +90,7 @@ function boxes(): Record<string, Box> {
 
 const SOURCE_NAME: Record<Source, () => string> = {
   scholarship: () => say('projects.research.source.scholarship'),
+  jstor: () => say('projects.research.source.jstor'),
   patents: () => say('projects.research.source.patents'),
   archives: () => say('projects.research.source.archives'),
   newspapers: () => say('projects.research.source.newspapers'),
@@ -103,6 +104,7 @@ const SOURCE_NAME: Record<Source, () => string> = {
 /** Each source, each role, each option, in words: literal keys, so the build can check every one is used. */
 const SOURCE_ABOUT: Record<Source, () => string> = {
   scholarship: () => say('projects.research.source.scholarship.about'),
+  jstor: () => say('projects.research.source.jstor.about'),
   patents: () => say('projects.research.source.patents.about'),
   archives: () => say('projects.research.source.archives.about'),
   newspapers: () => say('projects.research.source.newspapers.about'),
@@ -125,6 +127,7 @@ const FIELDS: Record<Field, () => [string, string]> = {
   humanities: () => [say('projects.research.field.humanities'), say('projects.research.field.humanities.about')],
   sciences: () => [say('projects.research.field.sciences'), say('projects.research.field.sciences.about')],
   technology: () => [say('projects.research.field.technology'), say('projects.research.field.technology.about')],
+  arts: () => [say('projects.research.field.arts'), say('projects.research.field.arts.about')],
 }
 const LIBRARY: Record<Library, () => [string, string]> = {
   proxy: () => [say('projects.research.library.proxy'), say('projects.research.library.proxy.about')],
@@ -505,7 +508,7 @@ export function ResearchDecisions({ project }: { project: Project }) {
           {FIELD_LIST.map((k) => {
             const [name, about] = FIELDS[k]()
             return (
-              <Choice key={k} many on={c.fields.includes(k)} onPick={() => toggleIn('fields', k)} name={name}>
+              <Choice key={k} many on onPick={() => {}} name={name}>
                 {about}
               </Choice>
             )
