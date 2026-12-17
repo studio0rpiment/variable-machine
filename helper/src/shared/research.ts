@@ -1112,6 +1112,23 @@ export async function searchEuropeana(q: string, n: number, key: string | undefi
  * conversations, not of art: its terms of use (section IV) bar automated tools
  * that collect information, and its robots.txt says no to training AI models.
  * Its search is ?s=.
+ *
+ * Collections of people's own accounts of illness and care (checked 16–17
+ * December 2026), offered when a research asks for them (papers search
+ * --accounts). None is fetched by a script; each link is a web search of its
+ * pages, for a person to open:
+ * - HEXI, Health Experience Insights (University of Oxford): research
+ *   interviews by condition, with clips and transcripts. Its own search only
+ *   returns its home page. Its terms (Ownership, Liability and Use) keep the
+ *   copyright with the University and forbid storing personal data from it.
+ * - Health Experiences USA, one of the country sites of Health Experiences
+ *   International, which use the same interview methods.
+ * - Care Opinion (United Kingdom): stories people post about their care, with
+ *   services' replies. It refused every attempt to open it, by script or
+ *   browser; its stories are reported to be CC BY-NC-SA 4.0, bulk access by
+ *   subscription (not confirmed).
+ * - Oral histories at the University of Leicester (EMOHA), including the
+ *   Silent Archive (menopause, 2020–2021).
  */
 export interface ClosedArchive {
   name: string
@@ -1129,9 +1146,29 @@ export const CLOSED: ClosedArchive[] = [
   { name: 'Media Art Xploration', host: /(^|\.)mediaartexploration\.org$/, why: 'its terms forbid any robot', how: 'its own search', search: (q) => `https://mediaartexploration.org/?s=${encodeURIComponent(q)}` },
   { name: "Rhizome's own site (its writing since 1996)", host: /^(www\.)?rhizome\.org$/, why: 'it answers scripts with a Cloudflare check', how: 'a web search of its pages', search: webSearch('rhizome.org') },
   { name: 'the StoryCorps Archive', host: /(^|\.)storycorps\.org$/, why: 'its terms bar automated tools that collect information', how: 'its own search', search: (q) => `https://archive.storycorps.org/?s=${encodeURIComponent(q)}`, notArt: true },
+  { name: 'Care Opinion', host: /(^|\.)careopinion\.org\.uk$/, why: 'it refuses scripts', notArt: true },
   { name: 'ArtStation', host: /(^|\.)artstation\.com$/, why: 'it refuses scripts (403)' },
   { name: 'CIFRA', host: /(^|\.)cifra\.com$/, why: 'it answers scripts with a bot challenge' },
 ]
+/** A collection of people's own accounts of illness and care: searched by a person, never by a script (papers search --accounts). */
+export interface AccountsCollection {
+  name: string
+  /** what the link is */
+  how: string
+  search: (q: string) => string
+  /** what it holds, and what it can and can't show */
+  about: string
+  /** its conditions of use, as read on its own pages */
+  terms: string
+}
+const siteSearch = (site: string) => (q: string) => `https://duckduckgo.com/?q=${encodeURIComponent(`site:${site} ${q}`)}`
+export const ACCOUNTS: AccountsCollection[] = [
+  { name: 'HEXI, Health Experience Insights (University of Oxford)', how: 'a web search of its pages (its own search gives no results page)', search: siteSearch('hexi.ox.ac.uk'), about: 'research interviews sorted by condition, with clips and transcripts; people volunteered and researchers chose the clips, so it shows experiences, not how common they are', terms: 'the University holds the copyright; its terms forbid storing personal data from the site: cite and link, ask before you use a clip' },
+  { name: 'Health Experiences USA (Health Experiences International)', how: 'a web search of its pages', search: siteSearch('healthexperiencesusa.org'), about: "the same interview methods as HEXI, in the United States; the network's other country sites are at healthexperiencesinternational.org/our-members", terms: 'each country site sets its own; read them before you quote' },
+  { name: 'Care Opinion (United Kingdom)', how: 'a web search of its pages (it refuses scripts)', search: siteSearch('careopinion.org.uk'), about: 'stories people post about their own care, where services can reply; it shows what people chose to post, not rates', terms: 'reported to be CC BY-NC-SA 4.0, with bulk access by subscription; not confirmed: check on the site' },
+  { name: 'Oral histories at the University of Leicester (EMOHA)', how: 'a web search of its pages', search: siteSearch('le.ac.uk/emoha'), about: 'spoken accounts gathered by the East Midlands Oral History Archive, among them the Silent Archive on menopause (2020–2021)', terms: 'ask the archive before you use a recording' },
+]
+
 /** The closed archive an address is at, if it is at one: its link is never fetched. */
 export function closedTo(url: string): ClosedArchive | undefined {
   try {
@@ -1255,7 +1292,7 @@ export async function followCitations(works: OaWork[], n: number, keys: Keys = {
  * US patents, whose numbers are read from what the
  * archive and the newspapers found (and from --patent).
  */
-export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase' | 'europeana'
+export type More = 'archive' | 'newspapers' | 'patents' | 'media-art' | 'artbase' | 'europeana' | 'accounts'
 export async function searchMore(more: More[], queries: string[], per: number, opts: { patents?: string[]; keys?: Keys; say: (s: string) => void; stopped?: () => boolean; log: Searched[] }): Promise<Item[]> {
   const found: Item[] = []
   const run = async (source: string, search: string, job: () => Promise<Item[]>) => {

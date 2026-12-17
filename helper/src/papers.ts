@@ -17,6 +17,7 @@ import {
   checkLink,
   checkedClaims,
   checkElsewhere,
+  ACCOUNTS,
   CLOSED,
   closedTo,
   cosine,
@@ -211,7 +212,7 @@ const recordLine = async (name: string, line: string) => {
 
 /* ---------- search ---------- */
 
-const MORE: More[] = ['archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents']
+const MORE: More[] = ['archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents', 'accounts']
 
 async function searchCommand(name: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
   const old = await readJson<ResearchManifest>(dir(name, 'manifest.json'))
@@ -233,10 +234,10 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
   if (!topic.trim() || (!old && seeds.length < 2) || seeds.length > 5 || badField || (patentsAsked !== undefined && patentsAsked !== 'us') || (f.opts.patent ?? []).some((p) => !patentNumber(p))) {
     if (badField) print(`papers search: ${badField} isn't a field; the fields are ${FIELDS.join(', ')}`)
     if (patentsAsked !== undefined && patentsAsked !== 'us') print('papers search: --patents us is the one there is; EPO (British, German and other patents) needs a key and is not built yet')
-    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
+    print('usage: papers search <name> --topic "<topic>" --seed <doi|arXiv id|address> --seed … (2 to 5 seeds) [--feed <address>]… [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--accounts] [--patents us] [--patent <number>]… [--fields humanities,sciences,technology] [--queries 8] [--per 10]')
     print('  a seed is a paper or article you already know is relevant: a DOI (10.1145/…), an arXiv id (2504.07879), or its web address')
     print('  a feed is a Substack or a blog by its feed address: name.substack.com/feed')
-    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --europeana: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), with your own free key (papers keys) · --patents us: US patents by number, read from what those find, and any --patent US661619")
+    print("  --archive: the Internet Archive's catalogue and its full text · --newspapers: the Library of Congress, 1756–1963 · --media-art: Matters in Media Art's guidelines for acquiring and preserving media artworks · --artbase: Rhizome's ArtBase, born-digital and net art · --europeana: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), with your own free key (papers keys) · --accounts: collections of people's own accounts of illness and care (HEXI, Health Experiences USA, Care Opinion, Leicester's oral histories), which you search yourself from links at the end of the reading list · --patents us: US patents by number, read from what those find, and any --patent US661619")
     return false
   }
   if (patentsAsked !== undefined) more.includes('patents') || more.push('patents')
@@ -354,6 +355,7 @@ async function searchCommand(name: string, f: ReturnType<typeof flags>, line: st
     await writeJson(dir(name, 'manifest.json'), m)
     print(`  ◂ workspace/research/${name}/library.jsonl, searches.jsonl · next: papers screen ${name}`)
     if (failed.size) print(`  (${[...failed].join(', ')} answered with an error this time; the other sources were searched)`)
+    if (more.includes('accounts')) print(`  ${ACCOUNTS.map((a) => a.name).join(', ')}: collections of people's own accounts, never fetched by a script; papers list gives a link to search each yourself`)
     if (more.some((x) => x === 'media-art' || x === 'artbase' || x === 'europeana')) print(`  ${CLOSED.filter((a) => a.search && !a.notArt).map((a) => a.name).join(', ')} refuse scripts: papers list gives a link to search each yourself`)
     return true
   })
@@ -806,6 +808,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
         ]
       }),
       ...searchYourself(name, m.queries ?? []),
+      ...(m.more?.includes('accounts') ? accountsToSearch(name, m.queries ?? []) : []),
     ].join('\n')
     await fs.writeFile(dir(name, 'reading-list.md'), md)
     await fs.writeFile(dir(name, 'references.bib'), bibtex(kept, Object.fromEntries(kept.flatMap((x) => (screen[x.key].link ? [[x.key, screen[x.key].link!.at]] : [])))) + '\n')
@@ -843,6 +846,20 @@ function searchYourself(name: string, queries: string[]): string[] {
     `These archives refuse scripts, so Variable Machine fetches nothing from them. Each link is one of this research's searches, for you to open in your browser. Add what you find with papers add ${name} --url <its address> --title "…" --text "<its citation, words from its page, or your own note>".`,
     '',
     ...open.map((a) => `- **${a.name}** (${a.why}), ${a.how}: ${queries.slice(0, 8).map((q) => link(q, a.search!(q))).join(' · ')}`),
+    '',
+  ]
+}
+
+/** For a research that asked for people's own accounts (--accounts): a link for each search in each collection, with what it can show and its terms. */
+function accountsToSearch(name: string, queries: string[]): string[] {
+  if (!queries.length) return []
+  const link = (q: string, url: string) => `[${q.replace(/[[\]]/g, '')}](${url})`
+  return [
+    "## People's own accounts: search them yourself",
+    '',
+    `Each collection gathered its accounts in its own way, so say which one an account came from. Variable Machine fetches nothing from them. Before you use one: an account given to a researcher or a collection was not given to your project. Cite it by collection, date and link; leave out names unless the person is a public figure; don't collect posts from support groups or forums; and ask your instructor before you gather accounts of your own. Add one you want with papers add ${name} --url <its address> --title "…" --text "<your own note>".`,
+    '',
+    ...ACCOUNTS.map((a) => `- **${a.name}**: ${a.about}. Terms: ${a.terms}. Searches (${a.how}): ${queries.slice(0, 8).map((q) => link(q, a.search(q))).join(' · ')}`),
     '',
   ]
 }
@@ -1044,7 +1061,7 @@ export async function papersCommand(args: string[], line: string): Promise<boole
   const name = f.pos[0] ?? ''
   if (sub === 'keys') return keysCommand()
   const allowed: Record<string, string[]> = {
-    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'patents', 'patent', 'fields'],
+    search: ['topic', 'seed', 'feed', 'queries', 'per', 'model', 'archive', 'newspapers', 'media-art', 'artbase', 'europeana', 'accounts', 'patents', 'patent', 'fields'],
     screen: ['model', 'top', 'again', 'embed', 'as'],
     decide: ['reason'],
     add: ['title', 'url', 'by', 'year', 'in', 'text', 'artwork'],
@@ -1055,7 +1072,7 @@ export async function papersCommand(args: string[], line: string): Promise<boole
     judge: [],
   }
   if (!sub || !(sub in allowed) || !NAME.test(name)) {
-    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--patents us] [--fields humanities,sciences,technology]   find items')
+    print('papers search <name> --topic "…" --seed <doi|arXiv id|address> … [--feed <address>] [--archive] [--newspapers] [--media-art] [--artbase] [--europeana] [--accounts] [--patents us] [--fields humanities,sciences,technology]   find items')
     print('papers screen <name> [--top 40] [--embed <model>] [--as second --model <model>]   compare with the seeds, then the model: keep or skip, and why')
     print('papers decide <name> <key> keep|skip|undo [--reason "…"]   your decision, over the model\'s')
     print('papers add <name> uploads/<file>.pdf      your own copy, read in full')
