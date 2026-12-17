@@ -627,6 +627,8 @@ export const WORDS = {
   "projects.research.source.artbase.about": "the creative arts: Rhizome's ArtBase, about 2,350 born-digital and net artworks since 1999, searched by title, artist and tag through its public query service; each keeps its own licence",
   "projects.research.source.europeana": "Europeana",
   "projects.research.source.europeana.about": "the creative arts: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), each record linked to its page at the archive; needs your own free key (papers keys)",
+  "projects.research.source.accounts": "accounts",
+  "projects.research.source.accounts.about": "experience: people's own accounts of illness and care (HEXI, Health Experiences USA, Care Opinion, Leicester's oral histories), with StoryCorps. None lets a script search it, so the reading list ends with a link for each search, for you to open; add what you find with papers add --url. Ask your instructor before you collect accounts of your own",
   "projects.research.source.feeds": "feeds",
   "projects.research.source.feeds.about": "a Substack or a blog, by its feed address (name.substack.com/feed)",
   "projects.research.sources.combine": "Choose any: each is searched, and what they find goes into one library and one reading list. An item found in several places is one entry, with every place it was found.",

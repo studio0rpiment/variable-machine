@@ -3144,6 +3144,16 @@ Europeana
 
 the creative arts: the media art archives in Europeana (Ars Electronica, transmediale, the Inter Media Art Institute), each record linked to its page at the archive; needs your own free key (papers keys)
 
+### Source: accounts
+`projects.research.source.accounts`
+
+accounts
+
+### Source: accounts, about
+`projects.research.source.accounts.about`
+
+experience: people's own accounts of illness and care (HEXI, Health Experiences USA, Care Opinion, Leicester's oral histories), with StoryCorps. None lets a script search it, so the reading list ends with a link for each search, for you to open; add what you find with papers add --url. Ask your instructor before you collect accounts of your own
+
 ### Source: feeds
 `projects.research.source.feeds`
 

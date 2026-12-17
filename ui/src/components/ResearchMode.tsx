@@ -96,6 +96,7 @@ const SOURCE_NAME: Record<Source, () => string> = {
   mediaArt: () => say('projects.research.source.mediaArt'),
   artbase: () => say('projects.research.source.artbase'),
   europeana: () => say('projects.research.source.europeana'),
+  accounts: () => say('projects.research.source.accounts'),
   feeds: () => say('projects.research.source.feeds'),
 }
 
@@ -108,6 +109,7 @@ const SOURCE_ABOUT: Record<Source, () => string> = {
   mediaArt: () => say('projects.research.source.mediaArt.about'),
   artbase: () => say('projects.research.source.artbase.about'),
   europeana: () => say('projects.research.source.europeana.about'),
+  accounts: () => say('projects.research.source.accounts.about'),
   feeds: () => say('projects.research.source.feeds.about'),
 }
 const ROLE: Record<'writer' | 'screener' | 'summariser', () => string> = {

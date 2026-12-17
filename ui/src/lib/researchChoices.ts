@@ -12,12 +12,12 @@ import { useSyncExternalStore } from 'react'
 export type Take = 'list' | 'view'
 /** How a point of view is trained: from all your decisions (Train), or only from where you overrode the screener (Prefer). */
 export type TrainFrom = 'all' | 'overrides'
-/** Where it searches; every one is built. Media art, ArtBase and Europeana are the creative arts: Matters in Media Art, Rhizome's ArtBase, and the media art archives in Europeana (with the researcher's own key). */
-export type Source = 'scholarship' | 'feeds' | 'patents' | 'archives' | 'newspapers' | 'mediaArt' | 'artbase' | 'europeana'
-export const SOURCES: Source[] = ['scholarship', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'feeds']
-export const BUILT_SOURCES = new Set<Source>(['scholarship', 'feeds', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana'])
+/** Where it searches; every one is built. Media art, ArtBase and Europeana are the creative arts: Matters in Media Art, Rhizome's ArtBase, and the media art archives in Europeana (with the researcher's own key). Accounts are people's own accounts of illness and care (HEXI, Care Opinion and others): searched by the researcher, from links at the end of the reading list. */
+export type Source = 'scholarship' | 'feeds' | 'patents' | 'archives' | 'newspapers' | 'mediaArt' | 'artbase' | 'europeana' | 'accounts'
+export const SOURCES: Source[] = ['scholarship', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'accounts', 'feeds']
+export const BUILT_SOURCES = new Set<Source>(['scholarship', 'feeds', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'europeana', 'accounts'])
 /** The flag on papers search for each source besides scholarship and feeds. */
-export const SOURCE_FLAG: Partial<Record<Source, string[]>> = { archives: ['--archive'], newspapers: ['--newspapers'], mediaArt: ['--media-art'], artbase: ['--artbase'], europeana: ['--europeana'], patents: ['--patents', 'us'] }
+export const SOURCE_FLAG: Partial<Record<Source, string[]>> = { archives: ['--archive'], newspapers: ['--newspapers'], mediaArt: ['--media-art'], artbase: ['--artbase'], europeana: ['--europeana'], accounts: ['--accounts'], patents: ['--patents', 'us'] }
 /** The fields searches can be written for (papers search --fields); an item's field is its source's label. */
 export type Field = 'humanities' | 'sciences' | 'technology'
 export const FIELD_LIST: Field[] = ['humanities', 'sciences', 'technology']
