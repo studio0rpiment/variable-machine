@@ -82,24 +82,48 @@ const DEFAULTS: ResearchChoices = {
   folderOfItsOwn: false,
 }
 
-let choices: ResearchChoices = DEFAULTS
-try {
-  choices = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-} catch {
-  // blocked storage: the defaults, for this visit
+/**
+ * Two cards follow the research bot, each with its own choices: the research
+ * bot itself, and the endometriosis case study, which starts with every source
+ * that needs no key and every field, so one topic is searched across science,
+ * art, culture and experience at once.
+ */
+export type ResearchStore = 'research' | 'endometriosis'
+const KEYS: Record<ResearchStore, string> = { research: KEY, endometriosis: `${KEY}.endometriosis` }
+const START: Record<ResearchStore, ResearchChoices> = {
+  research: DEFAULTS,
+  endometriosis: { ...DEFAULTS, sources: ['scholarship', 'patents', 'archives', 'newspapers', 'mediaArt', 'artbase', 'accounts'], fields: [...FIELD_LIST], summaries: true },
 }
+const load = (s: ResearchStore): ResearchChoices => {
+  try {
+    return { ...START[s], ...JSON.parse(localStorage.getItem(KEYS[s]) ?? '{}') }
+  } catch {
+    // blocked storage: the defaults, for this visit
+    return START[s]
+  }
+}
+const stores: Record<ResearchStore, ResearchChoices> = { research: load('research'), endometriosis: load('endometriosis') }
+/** The card whose choices a decision changes: the one open. */
+let current: ResearchStore = 'research'
 const listeners = new Set<() => void>()
 const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l))
 
-export const useResearchChoices = () => useSyncExternalStore(subscribe, () => choices)
+/** The card open now; its page calls this before it reads its choices. */
+export function useResearchStore(s: ResearchStore) {
+  current = s
+}
+export const storeOf = (projectId: string): ResearchStore => (projectId === 'endometriosis' ? 'endometriosis' : 'research')
+
+export const useResearchChoices = (which?: ResearchStore) => useSyncExternalStore(subscribe, () => stores[which ?? current])
 /** The choices as they are now, outside React. */
-export const researchChoices = () => choices
+export const researchChoices = () => stores[current]
 
 export function chooseResearch<K extends keyof ResearchChoices>(k: K, v: ResearchChoices[K]) {
+  const choices = stores[current]
   if (choices[k] === v) return
-  choices = { ...choices, [k]: v }
+  stores[current] = { ...choices, [k]: v }
   try {
-    localStorage.setItem(KEY, JSON.stringify(choices))
+    localStorage.setItem(KEYS[current], JSON.stringify(stores[current]))
   } catch {
     // not remembered; still applies now
   }
@@ -108,13 +132,14 @@ export function chooseResearch<K extends keyof ResearchChoices>(k: K, v: Researc
 
 /** Add a field, a part of your library, or take it away; none is allowed. */
 export function toggleIn<K extends 'fields' | 'library'>(k: K, v: ResearchChoices[K][number]) {
-  const list = choices[k] as string[]
+  const list = stores[current][k] as string[]
   chooseResearch(k, (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]) as ResearchChoices[K])
 }
 
 /** Add a source to the ones searched, or take it away; one stays. */
 export function toggleSource(s: Source) {
-  const has = choices.sources.includes(s)
-  if (has && choices.sources.length === 1) return
-  chooseResearch('sources', has ? choices.sources.filter((x) => x !== s) : [...choices.sources, s])
+  const { sources } = stores[current]
+  const has = sources.includes(s)
+  if (has && sources.length === 1) return
+  chooseResearch('sources', has ? sources.filter((x) => x !== s) : [...sources, s])
 }

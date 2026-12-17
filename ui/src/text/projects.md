@@ -2062,6 +2062,43 @@ what someone grading it runs, in the folder, with Ollama open
 
 what someone grading it runs, in Variable Machine's terminal, with the zip in workspace/shared
 
+## Endometriosis
+
+### Name
+`projects.endometriosis.title`
+
+endometriosis · one topic across science, art, culture and experience
+
+### What it does
+`projects.endometriosis.does`
+
+Follows one topic, endometriosis (who gets diagnosed and cared for, and who funds the research), through every kind of source at once: papers, patents, archives, newspapers, media art and net art, and people's own accounts. It starts from a case study's seven research folders, each a question with Claude's decisions and its readings of every claim, so you can see how the checks work before you run your own. Then it searches the topic across all the sources, so the same idea turns up in a clinical guideline, a funding table, a patent, a newspaper page, an artwork and a recorded conversation.
+
+### What you end up with
+`projects.endometriosis.get`
+
+a reading list on one topic across science, art, culture and experience, in which every record is checked against Crossref and every claim against its quote, with references.bib and every search; and the seven worked examples beside it
+
+### What it can't do
+`projects.endometriosis.limits`
+
+It finds and checks items; the connections between them are yours to make. It reads mostly abstracts. People's own accounts are never searched by a script: the reading list gives you links to open, and you add what you find yourself, by its link and in your own words. The checks hold back a claim whenever they doubt it, so many claims are given as their quote alone. This is research support, not medical advice.
+
+### Step: bring in the worked examples
+`projects.endometriosis.bring`
+
+bring in the case study's seven research folders: put their zips in workspace/shared, then unzip each
+
+### Step: the worked examples, brought in
+`projects.endometriosis.brought`
+
+{n} of {of} brought in
+
+### Step: read and check a worked example
+`projects.endometriosis.read`
+
+read one question's reading list; say whether a claim is right or wrong (papers confirm), then validate it to see how often the checks agree with you
+
 ## Research bot
 
 ### Name

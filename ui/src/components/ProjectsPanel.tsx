@@ -874,10 +874,17 @@ function trainedRoute(h: Have, c: DreamChoices): DreamFacts {
  * from the decisions and the workspace, and done when the workspace has what
  * it makes. Every route ends where the research bot is used: a reading list.
  */
-function researchRoute(h: Have, c: ResearchChoices): ResearchFacts {
+/** A card that follows the research bot on a topic of its own: the topic, seeds and folder its new search starts from. */
+interface ResearchPreset {
+  topic: string
+  seeds: string[]
+  folder: string
+}
+
+function researchRoute(h: Have, c: ResearchChoices, preset?: ResearchPreset): ResearchFacts {
   // the research followed: the one chosen under "which research"; none while a new one is still to be searched
-  const folder = c.folder ? h.research.find((r) => r.folder === c.folder) : undefined
-  const name = folder?.folder ?? c.folder ?? ''
+  const folder = h.research.find((r) => r.folder === (c.folder || preset?.folder))
+  const name = folder?.folder ?? (c.folder || preset?.folder || '')
   const at = name || '<name>'
   const here = (m: string) => h.ollama.some((x) => x.name === m || x.name === `${m}:latest`)
   const flag = (k: string, v: string, fallback: string) => (v === fallback ? [] : [k, v])
@@ -921,7 +928,7 @@ function researchRoute(h: Have, c: ResearchChoices): ResearchFacts {
       node: 'search',
       commands: folder
         ? [joinWords(['papers', 'search', name, ...sourceFlags, ...fieldFlags, ...flag('--model', c.writer, 'qwen3:4b')])]
-        : [joinWords(['papers', 'search', at, '--topic', '<topic>', '--seed', '<doi>', '--seed', '<doi>', ...(c.sources.includes('feeds') ? ['--feed', '<address>'] : []), ...sourceFlags, ...(c.sources.includes('patents') ? ['--patent', '<number>'] : []), ...fieldFlags, ...flag('--model', c.writer, 'qwen3:4b')])],
+        : [joinWords(['papers', 'search', at, '--topic', preset?.topic ?? '<topic>', ...(preset?.seeds ?? ['<doi>', '<doi>']).flatMap((d) => ['--seed', d]), ...(c.sources.includes('feeds') ? ['--feed', '<address>'] : []), ...sourceFlags, ...(c.sources.includes('patents') && !preset ? ['--patent', '<number>'] : []), ...fieldFlags, ...flag('--model', c.writer, 'qwen3:4b')])],
       done: !!folder,
       result: folder ? say('projects.research.mode.searched', { folder: name, runs: folder.runs }) : undefined,
       fill: { data: { pick: 'new' } },
@@ -1294,8 +1301,56 @@ function latentRoute(h: Have, c: LatentChoices): LatentFacts {
   return { steps, sets: h.imageSets.map((s) => s.folder).filter((f) => f !== collection && !f.startsWith('classic-cv')), collection, own, offline }
 }
 
-function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices, mawazo: MawazoChoices): Project[] {
+/** The endometriosis case study's seven research folders: worked examples, each a question, with Claude's decisions and readings in them. */
+export const ENDOMETRIOSIS_EXAMPLES = ['q1-diagnosis', 'q2-funding', 'q3-symptoms', 'q4-accounts', 'q5-access-endometriosis', 'q6-access-women-men', 'q7-funding-endometriosis']
+const ENDOMETRIOSIS: ResearchPreset = {
+  topic: 'endometriosis: how it is diagnosed, who gets care, who funds the research, and how people tell it',
+  // the ESHRE guideline, a study of the delay to diagnosis, and interviews with people who live with it
+  seeds: ['10.1093/hropen/hoac009', '10.1093/humrep/dei135', '10.1186/s12905-025-03869-y'],
+  folder: 'endometriosis-across',
+}
+
+/**
+ * The endometriosis case study as a route: bring in its seven worked
+ * examples, read and check them (a person's readings against papers
+ * validate), then search the one topic across every source at once (papers,
+ * patents, archives, newspapers, media art, net art, people's own accounts),
+ * so the same idea is found in science, art, culture and experience.
+ */
+function endometriosisRoute(h: Have, c: ResearchChoices): ResearchFacts {
+  const have = ENDOMETRIOSIS_EXAMPLES.filter((q) => h.research.some((r) => r.folder === q))
+  const example = h.research.find((r) => r.folder === (ENDOMETRIOSIS_EXAMPLES.includes(c.folder) ? c.folder : 'q4-accounts'))
+  const ex = example?.folder ?? 'q4-accounts'
+  const intro: Step[] = [
+    {
+      name: say('projects.endometriosis.bring'),
+      tab: 'share',
+      node: 'papers',
+      commands: ENDOMETRIOSIS_EXAMPLES.filter((q) => !have.includes(q)).map((q) => joinWords(['unzip', `research-${q}.zip`])),
+      done: have.length === ENDOMETRIOSIS_EXAMPLES.length,
+      result: say('projects.endometriosis.brought', { n: have.length, of: ENDOMETRIOSIS_EXAMPLES.length }),
+      parts: [],
+    },
+    {
+      name: say('projects.endometriosis.read'),
+      tab: 'data',
+      node: 'validate',
+      commands: [joinWords(['papers', 'list', ex]), joinWords(['papers', 'confirm', ex, '<key>', '1', 'right']), joinWords(['papers', 'confirm', ex, '<key>', '2', 'wrong', '--reason', '<why>']), joinWords(['papers', 'validate', ex])],
+      done: !!example?.validated,
+      result: example?.validated?.read ? say('projects.research.mode.validatedRead', { read: example.validated.read, caught: example.validated.caught ?? 0, wrong: example.validated.wrong ?? 0, alarms: example.validated.falseAlarms ?? 0 }) : undefined,
+      fill: { data: { pick: 'new' } },
+      parts: ['data.papers', 'papers.pick', 'papers.list'],
+    },
+  ]
+  // the search across every source: a folder of its own, unless one is chosen under "which research"
+  const own = { ...c, folder: ENDOMETRIOSIS_EXAMPLES.includes(c.folder) ? '' : c.folder }
+  const across = researchRoute(h, own, ENDOMETRIOSIS)
+  return { ...across, steps: [...intro, ...across.steps] }
+}
+
+function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices, mawazo: MawazoChoices, endo: ResearchChoices): Project[] {
   const mawazoFacts = mawazoRoute(h, mawazo)
+  const endometriosisFacts = endometriosisRoute(h, endo)
   const dreamFacts = dreamRoute(h, dream)
   const trainedFacts = trainedRoute(h, dream)
   // ask a table: table → question set → adapter → model → check → package, following the chain as far as it goes
@@ -1595,6 +1650,15 @@ function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research
       ],
       research: researchRoute(h, research),
     },
+    {
+      id: 'endometriosis',
+      title: say('projects.endometriosis.title'),
+      does: say('projects.endometriosis.does'),
+      get: say('projects.endometriosis.get'),
+      limits: say('projects.endometriosis.limits'),
+      steps: endometriosisFacts.steps,
+      research: endometriosisFacts,
+    },
   ]
 }
 
@@ -1612,7 +1676,8 @@ export function useProjects(): Project[] | null {
   const [have, setHave] = useState<Omit<Have, 'extras' | 'bases'> | null>(null)
   const choice = useGestureChoices()
   const voice = useVoiceChoices()
-  const research = useResearchChoices()
+  const research = useResearchChoices('research')
+  const endo = useResearchChoices('endometriosis')
   const latentC = useLatentChoices()
   const dream = useDreamChoices()
   const mawazo = useMawazoChoices()
@@ -1623,7 +1688,7 @@ export function useProjects(): Project[] | null {
     'workspace.changed',
     useCallback((e) => (e.path.endsWith('manifest.json') || /^research\/[^/]+\/(screen\.json|reading-list\.md|validate\.json)$/.test(e.path) || e.path.startsWith('chat/') || e.path.startsWith('modelfiles/') || e.path.startsWith('uploads/') || /^data\/[^/]+\/check-/.test(e.path) || e.path.endsWith('labels.md') || /^dreams\/[^/]+\/(choice|latest|deck|guide)\.json$/.test(e.path) || e.kind === 'addDir' || e.kind === 'unlinkDir') && load(), [load]),
   )
-  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream, mawazo)
+  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream, mawazo, endo)
 }
 
 /** The steps a project follows in project mode: its route, where its decisions draw one; else its card's steps. */

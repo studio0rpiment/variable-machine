@@ -17,7 +17,7 @@ export interface Guide {
 }
 
 /** The cards with a schematic, so project mode can open on them: the gesture controller first. */
-export const SCHEMATICS = new Set(['gesture', 'voice', 'research', 'latent', 'dream', 'dream-trained', 'mawazo'])
+export const SCHEMATICS = new Set(['gesture', 'voice', 'research', 'latent', 'dream', 'dream-trained', 'mawazo', 'endometriosis'])
 
 const EVENT = 'variable-machine:guide'
 

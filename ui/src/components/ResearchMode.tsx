@@ -5,7 +5,7 @@ import { MAX_PX, mapWidth, stripZoom } from '../lib/mapWidth'
 import { Choice, Decision, useGlide } from './VoiceMode'
 import { useHelperState } from '../hooks/useHelper'
 import { useRoutePage } from '../lib/routePage'
-import { BUILT_SOURCES, chooseResearch, FIELD_LIST, LIBRARY_LIST, RANKERS, ROLE_MODELS, SOURCES, toggleIn, toggleSource, useResearchChoices, type Field, type Library, type Source } from '../lib/researchChoices'
+import { BUILT_SOURCES, chooseResearch, FIELD_LIST, LIBRARY_LIST, RANKERS, ROLE_MODELS, SOURCES, toggleIn, toggleSource, storeOf, useResearchChoices, useResearchStore, type Field, type Library, type Source } from '../lib/researchChoices'
 import { say } from '../text/say'
 import type { Project, ResearchFacts, Step } from './ProjectsPanel'
 import PackedOptions from './PackedOptions'
@@ -161,7 +161,8 @@ function drawn(facts: ResearchFacts, view: boolean, overrides: boolean, pack: bo
 /** The schematic over the research bot's page: unfolds when opened, folds into the strip as the page scrolls. */
 export default function ResearchMode({ project, step, onStep, whole, onZoom }: { project: Project; step: number; onStep: (n: number) => void; whole: boolean; onZoom: () => void }) {
   const facts = project.research!
-  const c = useResearchChoices()
+  useResearchStore(storeOf(project.id))
+  const c = useResearchChoices(storeOf(project.id))
   const view = c.take === 'view'
   const route = drawn(facts, view, c.trainFrom === 'overrides', c.folderOfItsOwn, c.summaries, c.sources)
   const pxRef = useRef(MAX_PX)
@@ -218,7 +219,7 @@ export default function ResearchMode({ project, step, onStep, whole, onZoom }: {
 type Route = ReturnType<typeof drawn>
 
 function Schematic({ project, B, route, u, f, view, sx, light, pick }: { project: Project; B: Record<string, Box>; route: Route; u: number; f: number; view: { x: number; w: number; h: number }; sx: (x: number) => number; light?: string; pick: (box: string) => void }) {
-  const c = useResearchChoices()
+  const c = useResearchChoices(storeOf(project.id))
   const steps = route.facts.steps
   const kA = ease(clamp(u / 0.45))
   const kB = ease(clamp((u - 0.4) / 0.6))
@@ -419,7 +420,8 @@ const SIZE: Record<string, number> = { 'qwen3:4b': 2.5, 'qwen3:1.7b': 1.4, 'nomi
 /** The decisions under the schematic, in three groups: what you take away, what it finds, who reads it; and the point of view, when the route makes one. */
 export function ResearchDecisions({ project }: { project: Project }) {
   const facts = project.research!
-  const c = useResearchChoices()
+  useResearchStore(storeOf(project.id))
+  const c = useResearchChoices(storeOf(project.id))
   const { status } = useHelperState()
   const memory = status?.memoryGB ?? 16
   const view = c.take === 'view'

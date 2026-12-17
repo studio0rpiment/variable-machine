@@ -46,7 +46,7 @@ const PROJECTS: Record<string, Project> = {
   research: {
     name: 'Transversal Research Engine',
     folder: 'transversal-research-engine',
-    walkthroughs: 'research',
+    walkthroughs: 'research,endometriosis',
     port: 4821,
     python: [],
     imageTools: false,
