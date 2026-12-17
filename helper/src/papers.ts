@@ -18,6 +18,15 @@ import {
   checkedClaims,
   checkElsewhere,
   ACCOUNTS,
+  CLAIM_CHECK_SCHEMA,
+  CLAIM_CHECK_SYSTEM,
+  claimCheckInput,
+  claimHeld,
+  claimRules,
+  pageNamesTitle,
+  recordProblems,
+  recordUpdates,
+  type CrossrefWork,
   CLOSED,
   closedTo,
   cosine,
@@ -69,6 +78,8 @@ import {
  *   papers add <name> uploads/<file>.pdf    your own copy, read in full
  *   papers add <name> --url <address> --title "…" [--by "…"] [--year …] [--text "…" | uploads/<file>.txt]   an item you found yourself; nothing is fetched
  *   papers summarise <name> [--full-text]   kept items free to read: claims, each with its quote and where it is
+ *   papers validate <name> [--model <m> | --no-model] [--again]   records against Crossref; claims against their quotes (rules, then a checker model)
+ *   papers confirm <name> <key> <n> right|wrong|undo   a person's reading of a claim; validate measures the checks against it
  *   papers list <name> [--proxy <prefix>] [--bridges-first]   reading-list.md, references.bib, searches.md; every link checked
  *   papers check <name>                     the model's screen (and a second's) against the student's decisions
  *   papers pool <class> --from <name> --from <name> …   a class: several students' decisions, pooled
@@ -721,6 +732,95 @@ async function summariseCommand(name: string, f: ReturnType<typeof flags>, line:
   })
 }
 
+/* ---------- validation: every claim against its quote, every record against its registry ---------- */
+
+/** An item's DOI: its own, or the one its link is at (https://doi.org/10.…). */
+const doiOf = (x: Item) => x.doi ?? /^https?:\/\/(?:dx\.)?doi\.org\/(10\.[^?#\s]+)$/i.exec(x.url)?.[1]
+
+async function validateCommand(name: string, f: ReturnType<typeof flags>, line: string): Promise<boolean> {
+  const m = await readJson<ResearchManifest>(dir(name, 'manifest.json'))
+  if (!m) return print(`papers: no research called ${name}`), false
+  const model = 'no-model' in f.opts ? undefined : (f.one('model') ?? WRITER)
+  const again = 'again' in f.opts
+  if (model && !(await hasModel(model))) return print(`papers validate: ${model} isn't in Ollama (ollama pull ${model}), or run with --no-model for the rules alone`), false
+  const library = await readLibrary(name)
+  const screen = await readScreen(name)
+  const kept = library.filter((x) => finalOf(screen[x.key]) === 'keep')
+  return stoppable(async (signal) => {
+    // 1. each record against its registry: a DOI's title, first author and year at Crossref, and any notice linked to it
+    const dois = kept.filter((x) => doiOf(x) && (again || !screen[x.key].record))
+    if (dois.length) print(`  ${dois.length} record${dois.length === 1 ? '' : 's'} against Crossref (title, first author, year, and any erratum or retraction)…`)
+    for (const x of dois) {
+      if (signal.aborted) throw new Error('stopped')
+      const res = await get(`https://api.crossref.org/works/${encodeURIComponent(doiOf(x)!)}`, {}, true, 20_000).catch(() => null)
+      const at = now()
+      if (!res?.ok) {
+        screen[x.key].record = { ok: false, problems: [`Crossref ${res ? `answered ${res.status}` : 'gave no answer'}: check the DOI yourself at https://doi.org/${doiOf(x)}`], updates: [], via: 'Crossref', at }
+        continue
+      }
+      const cr = ((await res.json()) as { message: CrossrefWork }).message
+      const problems = recordProblems(x, cr)
+      screen[x.key].record = { ok: !problems.length, problems, updates: recordUpdates(cr), via: 'Crossref', at }
+    }
+    // an item with no DOI: does its page name it? (never one at an archive that refuses scripts)
+    const pages = kept.filter((x) => !doiOf(x) && /^https?:/.test(x.url) && !closedTo(x.url) && (again || !screen[x.key].page))
+    for (const x of pages) {
+      const names = await pageNamesTitle(x.url, x.title)
+      if (names !== undefined) screen[x.key].page = { names, at: now() }
+    }
+    // 2. each claim against its quote: the rules, then the checker model
+    const claims = kept.flatMap((x) => (screen[x.key].summary ?? []).map((c) => ({ x, c })))
+    const todo = claims.filter(({ c }) => again || !c.checked || (model && c.checked.model?.by !== model))
+    if (todo.length) print(`  ${todo.length} claim${todo.length === 1 ? '' : 's'} against ${todo.length === 1 ? 'its quote' : 'their quotes'}: the rules${model ? `, then ${model}` : ''}`)
+    for (const { c } of todo) {
+      if (signal.aborted) throw new Error('stopped')
+      const rules = claimRules(c.claim, c.quote)
+      let verdict: { by: string; verdict: 'supported' | 'not supported'; why: string } | undefined
+      if (model) {
+        const out = await askJson<{ verdict?: string; why?: string }>(model, CLAIM_CHECK_SYSTEM, claimCheckInput(c.claim, c.quote), CLAIM_CHECK_SCHEMA, signal)
+        verdict = { by: model, verdict: out.verdict === 'supported' ? 'supported' : 'not supported', why: (out.why ?? '').trim() || 'no reason given' }
+      }
+      c.checked = { rules, ...(verdict && { model: verdict }), at: now() }
+    }
+    await writeJson(dir(name, 'screen.json'), screen)
+    // what the list will show, and how the checks did against what people decided
+    const held = claims.filter(({ c }) => claimHeld(c))
+    const records = kept.filter((x) => screen[x.key].record)
+    const badRecords = records.filter((x) => !screen[x.key].record!.ok)
+    const notices = records.filter((x) => screen[x.key].record!.updates.length)
+    const decided = claims.filter(({ c }) => c.person)
+    const flagged = ({ c }: { c: (typeof claims)[number]['c'] }) => !!claimHeld({ ...c, person: undefined })
+    const caught = decided.filter((d) => d.c.person!.verdict === 'wrong' && flagged(d)).length
+    const missed = decided.filter((d) => d.c.person!.verdict === 'wrong' && !flagged(d))
+    const alarms = decided.filter((d) => d.c.person!.verdict === 'right' && flagged(d)).length
+    const wrong = decided.filter((d) => d.c.person!.verdict === 'wrong').length
+    print(`  records: ${records.length - badRecords.length} of ${records.length} match Crossref${badRecords.length ? `; ${badRecords.length} don't (see each in the list)` : ''}${notices.length ? `; ${notices.length} with an erratum, correction or retraction` : ''}`)
+    const read = kept.filter((x) => !doiOf(x) && screen[x.key].page)
+    if (read.length) print(`  pages without a DOI: ${read.filter((x) => screen[x.key].page!.names).length} of the ${read.length} a script could read name their title; open the others yourself`)
+    print(`  claims: ${claims.length - held.length} of ${claims.length} given in the model's words; ${held.length} held back by the checks${claims.some(({ c }) => c.person) ? ' or a person' : ''}: the list gives their quote alone`)
+    if (decided.length) {
+      print(`  against the ${decided.length} claim${decided.length === 1 ? '' : 's'} a person read (papers confirm): the checks caught ${caught} of the ${wrong} wrong, and held back ${alarms} of the ${decided.length - wrong} right`)
+      for (const d of missed) print(`    missed: ${d.c.claim.slice(0, 100)}`)
+    } else print(`  read some claims against their quotes yourself (papers confirm), and this says how often the checks agree with you`)
+    await writeJson(dir(name, 'validate.json'), { at: now(), model: model ?? null, claims: claims.length, held: held.length, records: records.length, recordsWrong: badRecords.length, notices: notices.length, ...(decided.length && { read: decided.length, wrong, caught, falseAlarms: alarms }) })
+    await recordLine(name, line)
+    print(`  ◂ workspace/research/${name}/screen.json and validate.json · next: papers list ${name}`)
+    return true
+  })
+}
+
+async function confirmCommand(name: string, key: string, n: string, verdict: string, reason: string | undefined): Promise<boolean> {
+  if (!['right', 'wrong', 'undo'].includes(verdict) || !/^\d+$/.test(n)) return print('usage: papers confirm <name> <key> <claim number> right|wrong|undo [--reason "…"]   (claims are numbered from 1, as in the reading list)'), false
+  const screen = await readScreen(name)
+  const c = screen[key]?.summary?.[Number(n) - 1]
+  if (!c) return print(`papers confirm: ${name} has no claim ${n} for ${key}`), false
+  if (verdict === 'undo') delete c.person
+  else c.person = { verdict: verdict as 'right' | 'wrong', by: 'you', ...(reason?.trim() && { reason: reason.trim() }), at: now() }
+  await writeJson(dir(name, 'screen.json'), screen)
+  print(`  ◂ claim ${n}: ${verdict === 'undo' ? 'back to the checks' : verdict} · ${c.claim.slice(0, 90)}`)
+  return true
+}
+
 /* ---------- the reading list, BibTeX and the searches, every item verifiable ---------- */
 
 const linkWords = (status: number) => (status >= 200 && status < 400 ? `works (${status})` : status === 403 || status === 401 || status === 503 ? `answered ${status}: the site refuses scripts, or is busy; open it in your browser to check` : status ? `answered ${status}` : 'gave no answer')
@@ -779,7 +879,7 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
       '',
       `${kept.length} kept of ${library.length} seen, from ${m.runs.length} run${m.runs.length === 1 ? '' : 's'} (the last on ${m.runs.at(-1)?.at.slice(0, 10)}). Every item was found by search code (${[...new Set(library.flatMap((x) => x.sources))].join(', ')}); a model wrote the searches, screened, and wrote any summaries. No model named an item.`,
       '',
-      `**The connections are yours.** Each item stands on its own here: a model's summary is of that one item, from its own text, and every quote in it is checked against that text. Nothing in this list joins items together or says what they share; reading across them is your work.`,
+      `**The connections are yours.** Each item stands on its own here: a model's summary is of that one item, from its own text, and every quote in it is checked against that text. A claim is given in the model's words only when it passed papers validate (rules, and a checker model) or a person said it is right; otherwise only its quote is given, with why. Nothing in this list joins items together or says what they share; reading across them is your work.`,
       '',
       `**To check any item outside Variable Machine:** each has a link (checked on ${day}), the source and the search that found it (its address and date), words from its own text with where they are, and who decided to keep it. Every search is in searches.md.${broken.length ? ` ${broken.length} link${broken.length === 1 ? '' : 's'} didn't work for a script; see each.` : ''}`,
       ...(proxy ? ['', `**Through your library:** each paper not free to read has a second link through your library's proxy (${proxy}); you sign in yourself, in your browser. Variable Machine never fetches through it.`] : []),
@@ -801,9 +901,19 @@ async function listCommand(name: string, f: ReturnType<typeof flags>, line: stri
           `- **Decided by:** ${decidedBy(d)}`,
           `- **Where:** ${x.url}${link}${x.kind === 'artwork' && !x.sources.includes('your entry') ? ' · its page is free to view' : x.oa && x.oa !== x.url ? ` · free to read: ${x.oa}` : x.oa ? ' · free to read' : ' · the full text may be paywalled'}${x.licence ? ` · licence: ${x.licence}` : ''}${x.europeana ? ` · Europeana's record: https://www.europeana.eu/item${x.europeana}` : ''}${proxy && !x.oa && /^https?:/.test(x.url) ? ` · through your library: ${proxy}${x.url}` : ''}`,
           `- **Found:** in ${x.sources.join(', ')}${first ? `; by the search "${first.search}" in ${first.source}, ${first.at.slice(0, 10)}: ${first.address}` : `; ${x.found.slice(0, 2).join('; ')}`}${(x.hits?.length ?? 0) > 1 ? ` (and ${x.hits!.length - 1} more search${x.hits!.length === 2 ? '' : 'es'}: searches.md)` : ''}${x.cited ? ` · cited ${x.cited} times` : ''}`,
+          ...(d.record ? [`- **Record:** ${d.record.ok ? `matches ${d.record.via} (title, first author, year), checked ${d.record.at.slice(0, 10)}` : `doesn't match ${d.record.via}: ${d.record.problems.join('; ')}`}${d.record.updates.length ? ` · ${d.record.via} links ${d.record.updates.join(', ')}: read ${d.record.updates.length === 1 ? 'it' : 'them'} before you cite this` : ''}`] : doiOf(x) ? ['- **Record:** not checked yet (papers validate)'] : d.page ? [`- **Record:** ${d.page.names ? 'its page names its title' : "its page, as a script reads it, doesn't name its title: open it and check"}, checked ${d.page.at.slice(0, 10)}`] : []),
           ...(x.labels?.length ? [`- **Fields:** ${x.fields?.length ? x.fields.join(', ') : 'none of the three'}${isBridge(x) ? ' (a bridge)' : ''}, from ${x.labels.slice(0, 4).join('; ')}`] : []),
           ...(x.quotes?.length ? ['- **In its own words:**', ...x.quotes.slice(0, 2).map((q) => `  > “${q.text.slice(0, 300)}${q.text.length > 300 ? '…' : ''}” (${q.where})`)] : []),
-          ...(d.summary?.length ? ['', ...d.summary.map((c) => `- ${c.claim} > “${c.quote}” (${c.from})`)] : []),
+          ...(d.summary?.length
+            ? [
+                '',
+                ...d.summary.map((c, i) => {
+                  const held = claimHeld(c)
+                  const by = c.person ? `checked by ${c.person.by}` : `checked by the rules${c.checked?.model ? ` and ${c.checked.model.by}` : ''}`
+                  return held ? `- ${i + 1}. **Quote only:** “${c.quote}” (${c.from}). The model's claim was held back: ${held}.` : `- ${i + 1}. ${c.claim} > “${c.quote}” (${c.from}; ${by})`
+                }),
+              ]
+            : []),
           '',
         ]
       }),
@@ -1066,6 +1176,8 @@ export async function papersCommand(args: string[], line: string): Promise<boole
     decide: ['reason'],
     add: ['title', 'url', 'by', 'year', 'in', 'text', 'artwork'],
     summarise: ['model', 'full-text', 'again'],
+    validate: ['model', 'no-model', 'again'],
+    confirm: ['reason'],
     list: ['proxy', 'bridges-first'],
     check: [],
     pool: ['from'],
@@ -1078,6 +1190,8 @@ export async function papersCommand(args: string[], line: string): Promise<boole
     print('papers add <name> uploads/<file>.pdf      your own copy, read in full')
     print('papers add <name> --url <address> --title "…" [--by "…"] [--year …] [--text "…"]   an item you found yourself (an archive closed to scripts); nothing is fetched')
     print('papers summarise <name> [--full-text]    kept items free to read: claims, each quoting the text, with where')
+    print('papers validate <name> [--model <model> | --no-model] [--again]   each record against Crossref, each claim against its quote (rules, then a checker model); what fails is listed as its quote alone')
+    print('papers confirm <name> <key> <n> right|wrong|undo [--reason "…"]   your own reading of claim n; the checks are measured against it')
     print('papers list <name> [--proxy <prefix>] [--bridges-first]   reading-list.md, references.bib, searches.md; every link checked')
     print('papers check <name>                      the model\'s screen (and a second\'s) against your decisions')
     print('papers pool <class> --from <name> --from <name> …   a class: several students\' decisions, pooled')
@@ -1092,6 +1206,8 @@ export async function papersCommand(args: string[], line: string): Promise<boole
   if (sub === 'decide') return decideCommand(name, f.pos[1] ?? '', f.pos[2] ?? '', f.one('reason'))
   if (sub === 'add') return addCommand(name, f.pos[1] ?? '', f, line)
   if (sub === 'summarise') return summariseCommand(name, f, line)
+  if (sub === 'validate') return validateCommand(name, f, line)
+  if (sub === 'confirm') return confirmCommand(name, f.pos[1] ?? '', f.pos[2] ?? '', f.pos[3] ?? '', f.one('reason'))
   if (sub === 'list') return listCommand(name, f, line)
   if (sub === 'check') return checkCommand(name)
   if (sub === 'pool') return poolCommand(name, f.opts.from ?? [], line)

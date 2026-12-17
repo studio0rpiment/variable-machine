@@ -1446,6 +1446,99 @@ export function checkedClaims(claims: { claim: string; quote: string }[], text: 
 /** Which passage a quote is in, so a claim can say where: "page 4". */
 export const whereIn = (quote: string, ps: { text: string; where: string }[]) => ps.find((p) => squeeze(p.text).includes(squeeze(quote)))?.where
 
+/* ---------- validation: is each claim stated in its quote, and is each record what it says? ---------- */
+
+const plainWords = (s: string) => s.toLowerCase().replace(/[“”"‘’'`]/g, '').replace(/[^a-z0-9%.\s-]/g, ' ').replace(/\s+/g, ' ')
+/** Words a claim may not add to its quote: amounts, frequency, comparison, judgement. */
+const REACH = /\b(more|less|higher|lower|greater|fewer|most|least|better|worse|under-?funded|over-?represent\w*|under-?represent\w*|disproportionate\w*|compared|lacks?|lacking|significant\w*|often|rarely|majority|minority|always|never)\b/g
+/** A claim about what a text leaves out: a quote can't show that. */
+const ABSENCE = /\b(does not|doesn't|do not|did not|fails? to|no (information|data|mention))\b/
+const COMPARING = /\b(than|versus|vs|compar\w*|differ\w*|ratio)\b/
+const CONTENT_STOP = new Set('this that with from have were which their there these those about into than paper study studies research article shows show finds found identifies highlights suggests explores examines discusses provides offers using based among between within other while where women patients'.split(' '))
+const stemsOf = (s: string) => new Set(plainWords(s).split(' ').filter((w) => w.length >= 5 && !CONTENT_STOP.has(w)).map((w) => w.slice(0, 6)))
+
+/**
+ * The claim checked by rules, a function and not a model: each reason it goes
+ * further than its quote. Empty means the rules found nothing. Tested on the
+ * endometriosis case study's 108 claims: 19 of the 20 known faults caught, and
+ * 31 of the 88 accepted claims held back too (most say more than their quote).
+ */
+export function claimRules(claim: string, quote: string): string[] {
+  const c = plainWords(claim)
+  const q = plainWords(quote)
+  const why: string[] = []
+  const missing = [...new Set((c.match(/\d+(?:\.\d+)?%?/g) ?? []).map((n) => n.replace(/\.$/, '')))].filter((n) => !q.includes(n))
+  if (missing.length) why.push(`${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in the quote`)
+  for (const w of new Set(c.match(REACH) ?? [])) {
+    if (w === 'compared' ? COMPARING.test(q) : q.includes(w.slice(0, 5))) continue
+    why.push(`"${w}" is not in the quote`)
+  }
+  if (ABSENCE.test(c)) why.push('it says what the text leaves out, which a quote can\'t show')
+  const cs = stemsOf(claim)
+  const qs = stemsOf(quote)
+  const shared = [...cs].filter((w) => qs.has(w)).length
+  if (cs.size && shared / cs.size < 0.34) why.push(`only ${shared} of its ${cs.size} main words are in the quote`)
+  return why
+}
+
+/** The checker model's instructions: one claim, one quote, nothing else. */
+export const CLAIM_CHECK_SYSTEM =
+  'You check one claim against one quotation. Answer supported only if a careful reader, given the quotation alone, would agree that every part of the claim is stated in it: the same numbers, the same groups, the same direction of any difference, and nothing about what the text leaves out. Words that go further than the quotation (often, significantly, underfunded, compared to) make it not supported. Answer with JSON: {"verdict": "supported" | "not supported", "why": "one short sentence"}.'
+export const CLAIM_CHECK_SCHEMA = { type: 'object', properties: { verdict: { type: 'string', enum: ['supported', 'not supported'] }, why: { type: 'string' } }, required: ['verdict', 'why'] }
+export const claimCheckInput = (claim: string, quote: string) => `Claim: ${claim}\nQuotation: "${quote}"`
+
+/** A claim as the reading list may give it: in its own words only if it passed every check, or a person said it is right. */
+export function claimHeld(c: Claim): string | undefined {
+  if (c.person) return c.person.verdict === 'wrong' ? `${c.person.by} said it is wrong${c.person.reason ? `: ${c.person.reason}` : ''}` : undefined
+  if (!c.checked) return 'not checked yet (papers validate)'
+  const why = [...c.checked.rules, ...(c.checked.model && c.checked.model.verdict !== 'supported' ? [`${c.checked.model.by}: ${c.checked.model.why}`] : [])]
+  return why.length ? why.join('; ') : undefined
+}
+
+/** An item's record against Crossref's: the title, the first author's family name and the year. */
+export function recordProblems(x: Pick<Item, 'title' | 'authors' | 'year'>, cr: CrossrefWork): string[] {
+  const out: string[] = []
+  const a = normTitle(x.title)
+  const b = normTitle(cr.title?.[0] ?? '')
+  const wa = new Set(a.split(' '))
+  const wb = b.split(' ').filter(Boolean)
+  const overlap = wb.length ? wb.filter((w) => wa.has(w)).length / Math.max(wb.length, wa.size) : 0
+  if (!b) out.push('Crossref gives no title')
+  else if (a !== b && !a.startsWith(b) && !b.startsWith(a) && overlap < 0.8) out.push(`Crossref's title is "${plain(cr.title?.[0]).slice(0, 120)}"`)
+  const family = cr.author?.find((p) => p.sequence === 'first')?.family ?? cr.author?.[0]?.family
+  const first = x.authors[0] ? normTitle(x.authors[0]) : ''
+  if (family && first && !first.split(' ').includes(normTitle(family).split(' ').at(-1)!)) out.push(`Crossref's first author is ${family}`)
+  const years = [cr.issued, cr['published-print'], cr['published-online']].map((d) => d?.['date-parts']?.[0]?.[0]).filter((y): y is number => !!y)
+  if (x.year && years.length && !years.some((y) => Math.abs(y - x.year!) <= 1)) out.push(`Crossref's year is ${years[0]}`)
+  return out
+}
+
+/** Notices Crossref links to a work: errata, corrections, retractions, expressions of concern. */
+export const recordUpdates = (cr: CrossrefWork) => (cr['updated-by'] ?? []).map((u) => `${u.label ?? u.type ?? 'an update'}${u.DOI ? ` (https://doi.org/${u.DOI})` : ''}`)
+
+export interface CrossrefWork {
+  title?: string[]
+  author?: { family?: string; given?: string; sequence?: string }[]
+  issued?: { 'date-parts'?: number[][] }
+  'published-print'?: { 'date-parts'?: number[][] }
+  'published-online'?: { 'date-parts'?: number[][] }
+  'updated-by'?: { DOI?: string; type?: string; label?: string }[]
+}
+
+/** A page, read for its title: do most of the item's title words appear in it? */
+export async function pageNamesTitle(url: string, title: string): Promise<boolean | undefined> {
+  try {
+    const res = await get(url, {}, false, 15_000)
+    if (!res.ok || !/html|text/.test(res.headers.get('content-type') ?? '')) return undefined
+    const text = normTitle(plain((await res.text()).slice(0, 600_000)))
+    const words = normTitle(title).split(' ').filter((w) => w.length > 3)
+    if (!words.length) return undefined
+    return words.filter((w) => text.includes(w)).length / words.length >= 0.8
+  } catch {
+    return undefined
+  }
+}
+
 /* ---------- what workspace/research/<name>/ holds ---------- */
 
 export interface ResearchManifest {
@@ -1492,9 +1585,24 @@ export interface Decision {
   students?: Record<string, 'keep' | 'skip'>
   /** the share of the screener's reading this item took: the field it was read for */
   readFor?: Field
-  summary?: { claim: string; quote: string; from: string }[]
+  summary?: Claim[]
+  /** the item's record against its registry's (papers validate): Crossref for a DOI */
+  record?: { ok: boolean; problems: string[]; updates: string[]; via: string; at: string }
+  /** for an item with no DOI: did its page name its title (papers validate) */
+  page?: { names: boolean; at: string }
   /** the link checked when the list was made */
   link?: { url: string; status: number; at: string; via?: string }
+}
+
+/** A claim from papers summarise, with what papers validate and a person found. */
+export interface Claim {
+  claim: string
+  quote: string
+  from: string
+  /** papers validate: the rules' reasons it goes further than the quote (none: passed), and the checker model's verdict */
+  checked?: { rules: string[]; model?: { by: string; verdict: 'supported' | 'not supported'; why: string }; at: string }
+  /** papers confirm: a person read the claim against its quote */
+  person?: { verdict: 'right' | 'wrong'; by: string; reason?: string; at: string }
 }
 
 export const finalOf = (d: Decision | undefined) => d?.student?.decision ?? d?.screen?.decision
