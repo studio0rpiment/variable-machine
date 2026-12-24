@@ -14,6 +14,8 @@ import { useMawazoChoices, type MawazoChoices, type MawazoWay } from '../lib/maw
 import { SOURCE_FLAG, useResearchChoices, type ResearchChoices } from '../lib/researchChoices'
 import { EXAMPLE_SET, MEDIA_TEXTS, useLatentChoices, walkSlug, walkTarget, type LatentChoices } from '../lib/latentChoices'
 import { listModels } from '../lib/ollama'
+import { useSoundChoices, type SoundChoices } from '../lib/soundChoices'
+import type { MadeSounds, SoundFacts, SoundSet } from './SoundMode'
 import { drawFlags as drawFlagsOf, QUALITIES, styleName, useDreamChoices, type DreamChoices, type LibraryText, type Quality } from '../lib/dreamChoices'
 
 /** The tabs a step can open, by id, and what the top bar calls them. */
@@ -68,7 +70,7 @@ export interface Step {
   /** pictures it made, shown on the step: workspace paths */
   show?: { path: string; label: string }[]
   /** project mode: a view of its own under the step, in place of a tab (the dream reading's deck, guide texts, combinations, room) */
-  view?: 'dream-cards' | 'dream-deck' | 'dream-texts' | 'dream-combination' | 'dream-room' | 'dream-drawings' | 'mawazo-widget' | 'mawazo-handin'
+  view?: 'dream-cards' | 'dream-deck' | 'dream-texts' | 'dream-combination' | 'dream-room' | 'dream-drawings' | 'mawazo-widget' | 'mawazo-handin' | 'sound-originals' | 'sound-training' | 'sound-compare' | 'sound-prompt'
 }
 
 /** What the gesture controller's schematic shows beside its steps: the set, and the decisions as the workspace has them. */
@@ -105,6 +107,8 @@ export interface Project {
   dream?: DreamFacts
   /** Mawazo, followed as a project: the route the decisions draw */
   mawazo?: MawazoFacts
+  /** the sound style, followed as a project: its steps, its set of recordings and examples, and what was made */
+  sound?: SoundFacts
 }
 
 /** What Mawazo's schematic and views show: the route's steps and the names it uses. */
@@ -265,6 +269,10 @@ interface Have {
   latents: { folder: string; created?: string; set: string; check?: { pictures: number; centreAcrossHalves: number; axis1AcrossHalves: number; centreStable: boolean; axesStable: boolean }; trained?: { steps: number; minutes: number } | null; room?: { texts: string[] }; ways?: boolean; model?: 'kandinsky' | 'taesd'; themes?: { words: string[]; list: { n: number; size: number; words: string[]; composite: string; drawn: string }[] } | null; walks?: string[] }[]
   /** dream installations, with the four sets each was made from, and how many responses it has given */
   dreams: { folder: string; created?: string; sets?: Record<'who' | 'what' | 'when' | 'where', string>; combinations?: number; guide?: string[]; interpreted?: number; drawn?: number; byModel?: Record<string, number>; styled?: number }[]
+  /** sets of recordings with adapters and examples, and what was made with them (sound make) */
+  sounds: (SoundSet | MadeSounds)[]
+  /** the sizes of Stable Audio 3 that are here */
+  soundSizes: SoundFacts['sizes']
   /** the last choice and response of each dream installation */
   dreamState: Record<string, { chosen: boolean; response: string | null }>
   /** each image set's number of pictures */
@@ -286,14 +294,14 @@ const want = {
 }
 
 async function readHave(): Promise<Omit<Have, 'extras' | 'bases'>> {
-  const [raw, data, adapters, mfs, packages, tools, images, outputs, gestures, research, uploads, exampleGestures, classifiers, imageSets, latents, dreams] = await Promise.all([
+  const [raw, data, adapters, mfs, packages, tools, images, outputs, gestures, research, uploads, exampleGestures, classifiers, imageSets, latents, dreams, sounds] = await Promise.all([
     readManifests<Raw>('raw'),
     readManifests<DatasetManifest>('data'),
     readManifests<Adapter>('adapters'),
     listDir('modelfiles'),
     readManifests<{ name: string }>('packages'),
     // a tool model is here once its manifest is: model get writes it after the last file
-    readManifests<{ name: string }>('tools'),
+    readManifests<{ name: string; sizes?: SoundFacts['sizes'] }>('tools'),
     listDir('images'),
     readManifests<Output>('outputs'),
     readManifests<Gesture>('gestures'),
@@ -304,6 +312,7 @@ async function readHave(): Promise<Omit<Have, 'extras' | 'bases'>> {
     readManifests<Have['imageSets'][number]>('images'),
     readManifests<Have['latents'][number]>('latents'),
     readManifests<Have['dreams'][number]>('dreams'),
+    readManifests<Have['sounds'][number]>('sounds'),
   ])
   const [ollama, merges, chat, shared] = await Promise.all([
     listModels().catch(() => []),
@@ -356,6 +365,8 @@ async function readHave(): Promise<Omit<Have, 'extras' | 'bases'>> {
     imageSets,
     latents,
     dreams,
+    sounds,
+    soundSizes: tools.find((t) => t.folder === 'stable-audio')?.sizes ?? [],
     dreamState,
     setSizes,
     exampleGestures,
@@ -1347,8 +1358,29 @@ function endometriosisRoute(h: Have, c: ResearchChoices): ResearchFacts {
   return { ...across, steps: [...intro, ...across.steps] }
 }
 
-function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices, mawazo: MawazoChoices, endo: ResearchChoices): Project[] {
+/** The set the sound style card shows: one song, its adapters and every example made with them. */
+const SONG = 'aveu'
+
+/** The sound style's route: listen to the recordings, see how the adapters were trained, compare, then a prompt of your own. */
+function soundRoute(h: Have, c: SoundChoices): SoundFacts {
+  const set = h.sounds.find((s): s is SoundSet => s.kind === 'sounds' && s.folder === SONG)
+  const made = h.sounds.find((s): s is MadeSounds => s.kind === 'sounds-made' && s.folder === `${SONG}-made`)
+  const zip = `sounds-${SONG}.zip`
+  const heard = (what: string) => !!set && c.heard.includes(what)
+  const steps: Step[] = [
+    set
+      ? { name: say('projects.sound.listen'), tab: 'share', node: 'recordings', commands: [], done: heard('originals'), view: 'sound-originals' }
+      : { name: say('projects.sound.bring'), tab: 'share', node: 'recordings', commands: [joinWords(['unzip', zip])], done: false, view: 'sound-originals' },
+    { name: say('projects.sound.training'), tab: 'share', node: 'adapter', commands: [], done: heard('parts'), view: 'sound-training' },
+    { name: say('projects.sound.compare'), tab: 'share', node: 'compare', commands: [], done: heard('compare'), view: 'sound-compare' },
+    { name: say('projects.sound.prompt'), tab: 'share', node: 'prompt', commands: [], done: !!made?.items.length, result: made?.items.length ? say('projects.sound.promptMade', { n: made.items.length }) : undefined, view: 'sound-prompt' },
+  ]
+  return { steps, set, made, sizes: h.soundSizes, zip }
+}
+
+function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices, mawazo: MawazoChoices, endo: ResearchChoices, soundC: SoundChoices): Project[] {
   const mawazoFacts = mawazoRoute(h, mawazo)
+  const soundFacts = soundRoute(h, soundC)
   const endometriosisFacts = endometriosisRoute(h, endo)
   const dreamFacts = dreamRoute(h, dream)
   const trainedFacts = trainedRoute(h, dream)
@@ -1624,6 +1656,15 @@ function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research
       voice: voiceRoute(h, voice),
     },
     {
+      id: 'sound',
+      title: say('projects.sound.title'),
+      does: say('projects.sound.does'),
+      get: say('projects.sound.get'),
+      limits: say('projects.sound.limits'),
+      steps: soundFacts.steps,
+      sound: soundFacts,
+    },
+    {
       id: 'mawazo',
       title: say('projects.mawazo.title'),
       does: say('projects.mawazo.does'),
@@ -1680,6 +1721,7 @@ export function useProjects(): Project[] | null {
   const latentC = useLatentChoices()
   const dream = useDreamChoices()
   const mawazo = useMawazoChoices()
+  const soundC = useSoundChoices()
   const { status } = useHelperState()
   const load = useCallback(() => void readHave().then(setHave), [])
   useEffect(load, [load])
@@ -1687,11 +1729,11 @@ export function useProjects(): Project[] | null {
     'workspace.changed',
     useCallback((e) => (e.path.endsWith('manifest.json') || /^research\/[^/]+\/(screen\.json|reading-list\.md|validate\.json)$/.test(e.path) || e.path.startsWith('chat/') || e.path.startsWith('modelfiles/') || e.path.startsWith('uploads/') || /^data\/[^/]+\/check-/.test(e.path) || e.path.endsWith('labels.md') || /^dreams\/[^/]+\/(choice|latest|deck|guide)\.json$/.test(e.path) || e.kind === 'addDir' || e.kind === 'unlinkDir') && load(), [load]),
   )
-  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream, mawazo, endo)
+  return have && projects({ ...have, extras: status?.extras ?? [], bases: status?.downloaded ?? [] }, choice, voice, research, latentC, dream, mawazo, endo, soundC)
 }
 
 /** The steps a project follows in project mode: its route, where its decisions draw one; else its card's steps. */
-export const routeOf = (p: Project): Step[] => p.voice?.steps ?? p.research?.steps ?? p.latent?.steps ?? p.dream?.steps ?? p.mawazo?.steps ?? p.steps
+export const routeOf = (p: Project): Step[] => p.voice?.steps ?? p.research?.steps ?? p.latent?.steps ?? p.dream?.steps ?? p.mawazo?.steps ?? p.sound?.steps ?? p.steps
 
 /** A step's number on its card, and how many steps its way has: a second way counts from its own first step. */
 export function stepNumber(steps: Step[], i: number) {

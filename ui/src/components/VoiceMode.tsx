@@ -498,7 +498,8 @@ export function VoiceStep({ step, n }: { step: Step; n: number }) {
           {busy && <Loading label={say('projects.step.running', { command: busy })} about={step.about} />}
         </div>
       ) : (
-        <span className="label label--muted">{say('projects.voice.mode.inTab')}</span>
+        // a sound step says what to do itself: it has no tab below
+        !step.view?.startsWith('sound-') && <span className="label label--muted">{say('projects.voice.mode.inTab')}</span>
       )}
     </div>
   )

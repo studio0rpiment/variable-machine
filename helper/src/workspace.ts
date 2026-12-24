@@ -48,6 +48,8 @@ const TYPES: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.mp3': 'audio/mpeg',
   '.onnx': 'application/octet-stream',
   '.task': 'application/octet-stream',
   '.json': 'application/json',

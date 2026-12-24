@@ -23,6 +23,7 @@ import { leaveMode, SCHEMATICS, startGuide, toProjects, useGuide } from './lib/g
 import { useHelperState } from './hooks/useHelper'
 import DreamMode, { DreamDecisions } from './components/DreamMode'
 import MawazoMode, { MawazoDecisions, MawazoView } from './components/MawazoMode'
+import SoundMode, { SoundView } from './components/SoundMode'
 import DreamView from './components/DreamViews'
 import { ALL_PARTS, PartsProvider } from './lib/parts'
 import { routeOf, useProjects } from './components/ProjectsPanel'
@@ -117,7 +118,7 @@ export default function App() {
   /** the tab the guide bar and the panels take as open: a project's step's, or else the part in view */
   const panel: string = mode ? modeStep!.tab : view === 'make' ? (inView ?? 'make') : view
   /** a route on one long page, under its schematic: a character's voice, the research bot */
-  const longPage = !!(mode?.project.voice || mode?.project.research || mode?.project.latent || mode?.project.dream || mode?.project.mawazo)
+  const longPage = !!(mode?.project.voice || mode?.project.research || mode?.project.latent || mode?.project.dream || mode?.project.mawazo || mode?.project.sound)
   const [folded, setFolded] = useState(true)
   /** a route on one long page (voice, the research bot): the step whose section is in view */
   const [stepInView, setStepInView] = useState(1)
@@ -296,6 +297,8 @@ export default function App() {
                 <MawazoMode key={mode.project.id} project={mode.project} step={mode.step} onStep={setStepInView} whole={whole} onZoom={() => setWhole(false)} />
                 <MawazoDecisions project={mode.project} />
               </>
+            ) : mode.project.sound ? (
+              <SoundMode key={mode.project.id} project={mode.project} step={mode.step} onStep={setStepInView} whole={whole} onZoom={() => setWhole(false)} />
             ) : mode.project.latent ? (
               <>
                 <LatentMode key={mode.project.id} project={mode.project} step={mode.step} onStep={setStepInView} whole={whole} onZoom={() => setWhole(false)} />
@@ -315,6 +318,8 @@ export default function App() {
                   <DreamView step={s} trained={!!mode.project.dream.trained} />
                 ) : mode.project.mawazo && s.view ? (
                   <MawazoView step={s} facts={mode.project.mawazo} />
+                ) : mode.project.sound ? (
+                  <SoundView step={s} facts={mode.project.sound} />
                 ) : (
                   <PartsProvider value={s.parts ?? ALL_PARTS}>
                     <StepTab step={s} onUse={sendDataset} chatWith={chatWith} chatPair={chatPair} chatModels={chatModels} editModelfile={editModelfile} chatRequest={chatRequest} />

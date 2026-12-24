@@ -2062,6 +2062,403 @@ what someone grading it runs, in the folder, with Ollama open
 
 what someone grading it runs, in Variable Machine's terminal, with the zip in workspace/shared
 
+## Sound style
+
+### Name
+`projects.sound.title`
+
+sound style · an adapter trained on your own music
+
+### What it does
+`projects.sound.does`
+
+Fine-tunes Stable Audio 3, a diffusion model that makes sound from words, on one song and its stems. You hear the two recordings it learned from, how each adapter was trained, and the same prompts made by the small and the medium model, side by side. Then you write a prompt of your own.
+
+### What you end up with
+`projects.sound.get`
+
+new sounds from your own prompts, made on this Mac with an adapter trained on the song, and the same prompt without the adapter to compare
+
+### What it can't do
+`projects.sound.limits`
+
+It doesn't train a diffusion model from nothing: it adds a small file, an adapter, to a model Stability AI trained. It learns from 30-second clips, so it can't learn how a whole song develops. The high frequencies are its weakest part. Training on your own recordings isn't on this card yet.
+
+### Step: listen
+`projects.sound.listen`
+
+listen to the two originals: the training material
+
+### Step: bring the set
+`projects.sound.bring`
+
+bring in the song, its adapters and the examples: put the set's zip in workspace/shared, then unzip it
+
+### Step: training
+`projects.sound.training`
+
+see how the adapters were trained, and how they differ
+
+### Step: compare
+`projects.sound.compare`
+
+compare the results, clip by clip
+
+### Step: prompt
+`projects.sound.prompt`
+
+write your own prompt
+
+### Step: prompt, made
+`projects.sound.promptMade`
+
+{n} made
+
+### Box: model
+`projects.sound.box.model`
+
+Stable Audio 3
+
+### Box: recordings
+`projects.sound.box.recordings`
+
+recordings
+
+### Box: clips
+`projects.sound.box.clips`
+
+clips, words
+
+### Box: adapter
+`projects.sound.box.adapter`
+
+adapter
+
+### Box: prompt
+`projects.sound.box.prompt`
+
+your prompt
+
+### Box: sound
+`projects.sound.box.sound`
+
+new sound
+
+### Box: compare
+`projects.sound.box.compare`
+
+compare
+
+### Under the box: model
+`projects.sound.cap.model`
+
+trained by Stability AI, unchanged
+
+### Under the box: recordings
+`projects.sound.cap.recordings`
+
+the song and its stems
+
+### Under the box: clips
+`projects.sound.cap.clips`
+
+30 seconds each, described
+
+### Under the box: adapter
+`projects.sound.cap.adapter`
+
+what training makes
+
+### Under the box: prompt
+`projects.sound.cap.prompt`
+
+the sound you want, in words
+
+### Under the box: sound
+`projects.sound.cap.sound`
+
+made from noise
+
+### Under the box: compare
+`projects.sound.cap.compare`
+
+same prompt, same seed
+
+### The set isn't here
+`projects.sound.notHere`
+
+The recordings are not part of Variable Machine, so they come as a separate zip. Put `{zip}` in workspace/shared, then run the command above.
+
+### Originals: what they are
+`projects.sound.originals.about`
+
+These two recordings are the training material. Everything further down this page was made by a model, except the stems, which are part of the song.
+
+### Originals: how it was used
+`projects.sound.originals.used`
+
+In training
+
+### Parts: heading
+`projects.sound.parts.title`
+
+the stems: each part on its own
+
+### Parts: what they are
+`projects.sound.parts.about`
+
+A stem is the recording of one part of a song without the others. The song's stems were grouped into ten parts. Here are 15 seconds of four of them.
+
+### Training: what an adapter is
+`projects.sound.training.adapter`
+
+A **diffusion model** starts from noise and turns it, step by step, into sound that fits a prompt. Stable Audio 3 is one, trained by Stability AI. We didn't train it again: we trained an **adapter**, a small file (18 MB for the small model, 38 MB for the medium) that is added to the model and leans it toward the song. The method is called LoRA.
+
+### Training: how
+`projects.sound.training.how`
+
+Each recording was cut into 30-second clips, and each clip was described in words. In training, noise is added to a clip, the model predicts how to take it away, and the adapter is corrected a little. That is one step. Each adapter took 1,000 or 1,500 steps.
+
+### Training: captions
+`projects.sound.training.captions`
+
+Three of the descriptions:
+
+### Training: difference heading
+`projects.sound.training.models`
+
+the adapters, and how they differ
+
+### Training: difference
+`projects.sound.training.difference`
+
+Only the training material and the model's size change from one to the next. The whole track teaches how the parts sound together. The stems teach what each part is, so you can ask for one alone.
+
+### Table: model
+`projects.sound.table.model`
+
+adapter
+
+### Table: trained on
+`projects.sound.table.on`
+
+trained on
+
+### Table: training
+`projects.sound.table.training`
+
+training
+
+### Table: result
+`projects.sound.table.result`
+
+what we found
+
+### Table: training, filled
+`projects.sound.table.trainingLine`
+
+{clips} clips, {steps} steps, {minutes} min
+
+### Table: none
+`projects.sound.table.none`
+
+not trained
+
+### Sizes: heading
+`projects.sound.sizes.title`
+
+small model, medium model
+
+### Sizes: about
+`projects.sound.sizes.about`
+
+Stable Audio 3 comes in three sizes. The small and the medium run on this Mac, and both are compared here: the medium is the larger of the two. The third, called Large (2.7 billion parameters), can't be downloaded, so no adapter could be trained for it. Measured on an M1 Pro with 32 GB of memory:
+
+### Sizes: small
+`projects.sound.sizes.small`
+
+small
+
+### Sizes: medium
+`projects.sound.sizes.medium`
+
+medium
+
+### Sizes: parameters
+`projects.sound.sizes.parameters`
+
+parameters, the numbers a model learned
+
+### Sizes: compressor
+`projects.sound.sizes.compressor`
+
+audio compressor, which every sound comes out through
+
+### Sizes: download
+`projects.sound.sizes.download`
+
+download, to make sounds
+
+### Sizes: memory
+`projects.sound.sizes.memory`
+
+memory, to make 45 seconds
+
+### Sizes: time
+`projects.sound.sizes.time`
+
+time, to make 45 seconds
+
+### Compare: how
+`projects.sound.compare.about`
+
+Choose a comparison, then play any clip. While one plays, choosing another carries on from the same moment, so you hear the difference at once. Clips are set to about the same loudness, since a louder one tends to sound better.
+
+### Compare: from the start
+`projects.sound.compare.restart`
+
+from the start
+
+### Compare: carry on
+`projects.sound.compare.keep`
+
+carry on from the same moment
+
+### Compare: pick
+`projects.sound.compare.pick`
+
+comparisons
+
+### Compare: prompt
+`projects.sound.compare.prompt`
+
+prompt
+
+### Compare: settings
+`projects.sound.compare.settings`
+
+made with
+
+### Compare: found
+`projects.sound.compare.found`
+
+what we found
+
+### Compare: terms
+`projects.sound.compare.terms`
+
+The **seed** is the number that sets the starting noise: the same seed, prompt and settings give the same sound. The **strength** says how much of the adapter is added, from 0 (none) to 1 (all).
+
+### Compare: next
+`projects.sound.compare.next`
+
+next comparison →
+
+### Play a clip
+`projects.sound.play`
+
+play {label}
+
+### Pause a clip
+`projects.sound.pause`
+
+pause {label}
+
+### A clip that can't be played
+`projects.sound.cantPlay`
+
+this sound isn't in the set's folder
+
+### Prompt: about
+`projects.sound.try.about`
+
+Say what you want to hear: a style, instruments, a voice, a tempo, a mood. The adapter's own word is added for you.
+
+### Prompt: field
+`projects.sound.try.prompt`
+
+your prompt
+
+### Prompt: example
+`projects.sound.try.placeholder`
+
+french pop with a jungle beat, slow intro then intense
+
+### Prompt: adapter
+`projects.sound.try.with`
+
+adapter
+
+### Prompt: strength
+`projects.sound.try.strength`
+
+strength {n}
+
+### Prompt: seed
+`projects.sound.try.seed`
+
+seed (empty: a new one each time)
+
+### Prompt: seconds
+`projects.sound.try.seconds`
+
+{n} seconds
+
+### Prompt: compare
+`projects.sound.try.compare`
+
+also make it without the adapter
+
+### Prompt: make
+`projects.sound.try.make`
+
+make
+
+### Prompt: working
+`projects.sound.try.busy`
+
+making the sound
+
+### Prompt: needs
+`projects.sound.try.needs`
+
+This needs Stable Audio 3 {size} on this Mac: about {gb} GB, once. By getting it you accept Stability AI's Community License and Google's Gemma terms. If you already have a copy, type `sound folder <path>` in the terminal.
+
+### Prompt: memory
+`projects.sound.try.memory`
+
+This Mac has {memory} GB of memory. The medium model hasn't been tried on less than 32 GB; the small model uses about 2 GB.
+
+### Prompt: failed
+`projects.sound.try.failed`
+
+That didn't work. The terminal at the bottom of the page says why.
+
+### Prompt: made
+`projects.sound.try.made`
+
+what you made
+
+### Prompt: made settings
+`projects.sound.try.madeLine`
+
+seed {seed} · {seconds} seconds
+
+### Prompt: with strength
+`projects.sound.try.madeWith`
+
+{name}, strength {strength}
+
+### Licence: community
+`projects.sound.license.stability`
+
+Stability AI Community License
+
+### Licence: Gemma
+`projects.sound.license.gemma`
+
+Gemma Terms of Use
+
 ## Endometriosis
 
 ### Name

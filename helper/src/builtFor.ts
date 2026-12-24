@@ -14,6 +14,7 @@ const BELONGS: Record<string, string[]> = {
   latent: ['latent', 'dream'],
   look: ['latent', 'dream'],
   dream: ['dream'],
+  sound: [],
   speak: [],
   listen: [],
   gesture: [],
