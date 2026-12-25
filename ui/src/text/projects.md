@@ -2152,7 +2152,7 @@ compare
 ### Under the box: model
 `projects.sound.cap.model`
 
-trained by Stability AI, unchanged
+trained by Stability AI, unchanged (latent diffusion model)
 
 ### Under the box: recordings
 `projects.sound.cap.recordings`
@@ -2162,22 +2162,22 @@ the song and its stems
 ### Under the box: clips
 `projects.sound.cap.clips`
 
-30 seconds each, described
+30 seconds each, described (captions)
 
 ### Under the box: adapter
 `projects.sound.cap.adapter`
 
-what training makes
+what training makes (LoRA)
 
 ### Under the box: prompt
 `projects.sound.cap.prompt`
 
-the sound you want, in words
+the sound you want, in words (text conditioning)
 
 ### Under the box: sound
 `projects.sound.cap.sound`
 
-made from noise
+made from noise (sampling)
 
 ### Under the box: compare
 `projects.sound.cap.compare`
@@ -2212,17 +2212,77 @@ A stem is the recording of one part of a song without the others. The song's ste
 ### Training: what an adapter is
 `projects.sound.training.adapter`
 
-A **diffusion model** starts from noise and turns it, step by step, into sound that fits a prompt. Stable Audio 3 is one, trained by Stability AI. We didn't train it again: we trained an **adapter**, a small file (18 MB for the small model, 38 MB for the medium) that is added to the model and leans it toward the song. The method is called LoRA.
+A **diffusion model** starts from noise and turns it, step by step, into sound that fits a prompt. Stable Audio 3 is one, trained by Stability AI. We didn't train it again: we trained an **adapter**, a small file (18 MB for the small model, 38 MB for the medium) that is added to the model and leans it toward the song (**fine-tuning**). The method is called LoRA, low-rank adaptation.
+
+### Inside: heading
+`projects.sound.inside.title`
+
+how the model turns a prompt into sound
+
+### Inside: about
+`projects.sound.inside.about`
+
+Stable Audio 3 is a **latent diffusion model**. A recording has 88,200 numbers for each second of stereo, too many to clean up step by step, so the model works on a compressed form of the sound, called the latent. These are its parts, in the order they work. The technical name is in parentheses.
+
+### Inside: words
+`projects.sound.inside.words`
+
+reads your prompt (text encoder)
+
+### Inside: words, what it does
+`projects.sound.inside.words.about`
+
+Turns your words into numbers the model can follow. This one is T5Gemma, made by Google.
+
+### Inside: noise
+`projects.sound.inside.noise`
+
+the starting noise (latent noise)
+
+### Inside: noise, what it does
+`projects.sound.inside.noise.about`
+
+Random numbers in the latent, picked by the seed. Every sound starts here.
+
+### Inside: denoiser
+`projects.sound.inside.denoiser`
+
+cleans up the noise (diffusion transformer, DiT)
+
+### Inside: denoiser, what it does
+`projects.sound.inside.denoiser.about`
+
+Predicts what to take away to get from noise to sound, following your prompt. It treats the sound as a sequence, as a language model treats words. This is the part the adapter changes.
+
+### Inside: sampler
+`projects.sound.inside.sampler`
+
+takes the steps (sampler)
+
+### Inside: sampler, what it does
+`projects.sound.inside.sampler.about`
+
+Decides how much noise to clean up at a time. The base model takes about 50 steps. The finished one was trained further to need only 8 (distillation, then adversarial training). After each step but the last, it adds back some new noise, less each time (ping-pong sampling).
+
+### Inside: decoder
+`projects.sound.inside.decoder`
+
+turns the result into audio (decoder)
+
+### Inside: decoder, what it does
+`projects.sound.inside.decoder.about`
+
+The second half of the audio compressor (autoencoder). The latent has about 11 frames a second, each of 256 numbers: 32 times fewer numbers than the recording. Some fine detail is lost, mostly in the high frequencies.
 
 ### Training: how
 `projects.sound.training.how`
 
-Each recording was cut into 30-second clips, and each clip was described in words. In training, noise is added to a clip, the model predicts how to take it away, and the adapter is corrected a little. That is one step. Each adapter took 1,000 or 1,500 steps.
+Each recording was cut into 30-second clips, and each clip was described in words (its caption). In training, noise is added to a clip, the model predicts how to take it away, and the adapter is corrected a little. That is one step. Each adapter took 1,000 or 1,500 steps.
 
 ### Training: captions
 `projects.sound.training.captions`
 
-Three of the descriptions:
+Three of the descriptions (captions). Training ties the sound of a clip to the words in its caption, so these are the words the adapter answers to best:
 
 ### Training: difference heading
 `projects.sound.training.models`
@@ -2292,7 +2352,7 @@ parameters, the numbers a model learned
 ### Sizes: compressor
 `projects.sound.sizes.compressor`
 
-audio compressor, which every sound comes out through
+audio compressor (autoencoder), which every sound comes out through
 
 ### Sizes: download
 `projects.sound.sizes.download`
@@ -2347,7 +2407,7 @@ what we found
 ### Compare: terms
 `projects.sound.compare.terms`
 
-The **seed** is the number that sets the starting noise: the same seed, prompt and settings give the same sound. The **strength** says how much of the adapter is added, from 0 (none) to 1 (all).
+The **seed** is the number that sets the starting noise: the same seed, prompt and settings give the same sound. The **strength** (LoRA strength) says how much of the adapter is added, from 0 (none) to 1 (all).
 
 ### Compare: next
 `projects.sound.compare.next`
@@ -2377,7 +2437,7 @@ Say what you want to hear: a style, instruments, a voice, a tempo, a mood. The a
 ### Prompt: field
 `projects.sound.try.prompt`
 
-your prompt
+your prompt (text conditioning)
 
 ### Prompt: example
 `projects.sound.try.placeholder`
@@ -2457,7 +2517,7 @@ use these settings again
 ### Dials: making
 `projects.sound.dial.making`
 
-how the sound is made
+how the sound is made (sampling)
 
 ### Dials: adapter
 `projects.sound.dial.adapter`
@@ -2467,7 +2527,7 @@ where the adapter acts
 ### Dials: from a recording
 `projects.sound.dial.from`
 
-start from a recording
+start from a recording (audio-to-audio)
 
 ### Dials: none
 `projects.sound.dial.none`
@@ -2477,7 +2537,7 @@ none
 ### Dial: part
 `projects.sound.dial.part`
 
-remake only a part of it
+remake only a part of it (inpainting)
 
 ### Dials: reset
 `projects.sound.dial.reset`
@@ -2487,7 +2547,7 @@ put every setting back
 ### Dial: strength
 `projects.sound.dial.strength`
 
-adapter strength
+adapter strength (LoRA strength)
 
 ### Dial: strength: what it does
 `projects.sound.dial.strength.about`
@@ -2507,7 +2567,7 @@ Up to {n} for this model. The adapters learned from 30-second clips.
 ### Dial: steps
 `projects.sound.dial.steps`
 
-steps
+steps (sampling steps)
 
 ### Dial: steps: what it does
 `projects.sound.dial.steps.about`
@@ -2517,7 +2577,7 @@ How many times the model cleans up the noise. It was made for 8. Fewer is roughe
 ### Dial: noise
 `projects.sound.dial.noise`
 
-starting noise
+starting noise (noise level, sigma)
 
 ### Dial: noise: what it does
 `projects.sound.dial.noise.about`
@@ -2527,17 +2587,17 @@ How much noise it starts from. 1 is normal, and above 1 is stranger. With a reco
 ### Dial: guidance
 `projects.sound.dial.guidance`
 
-guidance
+guidance (classifier-free guidance, CFG)
 
 ### Dial: guidance: what it does
 `projects.sound.dial.guidance.about`
 
-How hard the sound is pushed toward your prompt. 1 is off. Above 1 pushes toward it, 0 ignores it, and below 0 pushes away from it. Any value but 1 takes twice as long.
+How hard the sound is pushed toward your prompt. The model predicts twice, with your prompt and without it, and exaggerates the difference. 1 is off. Above 1 pushes toward the prompt, 0 ignores it, and below 0 pushes away from it. Any value but 1 takes twice as long.
 
 ### Dial: projection
 `projects.sound.dial.projection`
 
-projection
+projection (adaptive projected guidance, APG)
 
 ### Dial: projection: what it does
 `projects.sound.dial.projection.about`
@@ -2547,7 +2607,7 @@ Works with guidance. 1 keeps strong guidance from overloading the sound; 0 lets 
 ### Dial: without
 `projects.sound.dial.without`
 
-words to avoid
+words to avoid (negative prompt)
 
 ### Dial: without: what it does
 `projects.sound.dial.without.about`

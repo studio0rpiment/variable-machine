@@ -1291,6 +1291,8 @@ img.move-view__picture { transform: none; }
 .sound-view h3:not(.label), .sound-view h4 { font-size: 1rem; font-weight: normal; color: var(--act); }
 .sound-text { max-width: 48rem; }
 .sound-credit { color: var(--line); }
+.sound-inside { margin: 0; padding-left: 1.6rem; display: grid; gap: 0.6rem; }
+.sound-inside b { display: block; color: var(--act); font-weight: normal; }
 .sound-captions { margin: 0.3rem 0 0; padding-left: 1.2rem; }
 .sound-originals, .sound-parts, .sound-versions, .sound-takes { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: stretch; }
 .sound-originals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }

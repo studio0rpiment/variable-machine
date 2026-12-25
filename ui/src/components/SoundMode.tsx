@@ -150,7 +150,7 @@ export default function SoundMode({ project, step, onStep, whole, onZoom }: { pr
                       </text>
                     )}
                     {early > 0 && (
-                      <text x={x} y={y + boxH + 15} className="voice-band__caption" style={{ opacity: early }}>
+                      <text x={x} y={y + boxH + 15} className="voice-band__caption" style={{ opacity: early, paintOrder: 'stroke', stroke: 'var(--bg)', strokeWidth: 6 }}>
                         {b.caption()}
                       </text>
                     )}
@@ -241,9 +241,28 @@ function Training({ set }: { set: SoundSet }) {
     [say('projects.sound.sizes.memory'), '2.1 GB', '4.0 GB'],
     [say('projects.sound.sizes.time'), '4 s', '13 s'],
   ]
+  const inside: [string, string][] = [
+    [say('projects.sound.inside.words'), say('projects.sound.inside.words.about')],
+    [say('projects.sound.inside.noise'), say('projects.sound.inside.noise.about')],
+    [say('projects.sound.inside.denoiser'), say('projects.sound.inside.denoiser.about')],
+    [say('projects.sound.inside.sampler'), say('projects.sound.inside.sampler.about')],
+    [say('projects.sound.inside.decoder'), say('projects.sound.inside.decoder.about')],
+  ]
   return (
     <div className="dream-view sound-view">
       <p className="sound-text">{rich('projects.sound.training.adapter')}</p>
+      <section>
+        <h3 className="label">{say('projects.sound.inside.title')}</h3>
+        <p className="sound-text">{rich('projects.sound.inside.about')}</p>
+        <ol className="sound-inside sound-text">
+          {inside.map(([name, about]) => (
+            <li key={name}>
+              <b>{name}</b>
+              <span>{about}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
       <p className="sound-text">{say('projects.sound.training.how')}</p>
       <div className="sound-text">
         <p>{say('projects.sound.training.captions')}</p>
