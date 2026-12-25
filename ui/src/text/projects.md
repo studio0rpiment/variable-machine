@@ -2397,7 +2397,12 @@ seed
 ### Prompt: seed, what it does
 `projects.sound.try.seed.about`
 
-Any whole number: it picks the noise the sound starts from. Empty is a new one each time. Keep the same seed to hear what one slider does; change it for a new beat.
+A whole number from 0 to 999,999,999: it picks the noise the sound starts from. RNDM is a new one each time. Keep the same seed to hear what one slider does; change it for a new beat.
+
+### Prompt: seed, when none is typed
+`projects.sound.try.seed.random`
+
+RNDM
 
 ### Prompt: compare
 `projects.sound.try.compare`

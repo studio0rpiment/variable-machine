@@ -519,7 +519,7 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
         </label>
         <label className="field sound-dial">
           <span className="sound-dial__label">{say('projects.sound.try.seed')}</span>
-          <input type="text" inputMode="numeric" value={c.seed} onChange={(e) => chooseSound('seed', e.target.value.replace(/\D/g, '').slice(0, 9))} />
+          <input type="text" inputMode="numeric" value={c.seed} placeholder={say('projects.sound.try.seed.random')} onChange={(e) => chooseSound('seed', e.target.value.replace(/\D/g, '').slice(0, 9))} />
           <span className="sound-dial__about">{say('projects.sound.try.seed.about')}</span>
         </label>
         <Dial label={say('projects.sound.dial.strength')} about={say('projects.sound.dial.strength.about')} value={c.strength} min={0} max={2} step={0.05} onChange={(n) => chooseSound('strength', n)} />
