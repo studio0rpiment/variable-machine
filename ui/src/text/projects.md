@@ -2072,7 +2072,7 @@ sound style · an adapter trained on your own music
 ### What it does
 `projects.sound.does`
 
-Fine-tunes Stable Audio 3, a diffusion model that makes sound from words, on one song and its stems. You hear the two recordings it learned from, how each adapter was trained, and the same prompts made by the small and the medium model, side by side. Then you write a prompt of your own.
+Fine-tunes Stable Audio 3, a diffusion model that makes sound from words, on one song and its stems. You hear the two recordings it learned from, how each adapter was trained, and the same prompts made by the small and the medium model, side by side. Then you write a prompt of your own, with a slider for every setting the model has.
 
 ### What you end up with
 `projects.sound.get`
@@ -2389,20 +2389,10 @@ french pop with a jungle beat, slow intro then intense
 
 adapter
 
-### Prompt: strength
-`projects.sound.try.strength`
-
-strength {n}
-
 ### Prompt: seed
 `projects.sound.try.seed`
 
 seed (empty: a new one each time)
-
-### Prompt: seconds
-`projects.sound.try.seconds`
-
-{n} seconds
 
 ### Prompt: compare
 `projects.sound.try.compare`
@@ -2448,6 +2438,191 @@ seed {seed} · {seconds} seconds
 `projects.sound.try.madeWith`
 
 {name}, strength {strength}
+
+### Prompt: settings again
+`projects.sound.try.again`
+
+use these settings again
+
+### Dials: making
+`projects.sound.dial.making`
+
+how the sound is made
+
+### Dials: adapter
+`projects.sound.dial.adapter`
+
+where the adapter acts
+
+### Dials: from a recording
+`projects.sound.dial.from`
+
+start from a recording
+
+### Dials: none
+`projects.sound.dial.none`
+
+none
+
+### Dial: part
+`projects.sound.dial.part`
+
+remake only a part of it
+
+### Dials: reset
+`projects.sound.dial.reset`
+
+put every setting back
+
+### Dial: strength
+`projects.sound.dial.strength`
+
+adapter strength
+
+### Dial: strength: what it does
+`projects.sound.dial.strength.about`
+
+How much of the adapter is added. 0 is none of it, 1 is all of it, and above 1 exaggerates it.
+
+### Dial: length
+`projects.sound.dial.seconds`
+
+length in seconds
+
+### Dial: length: what it does
+`projects.sound.dial.seconds.about`
+
+Up to {n} for this model. The adapters learned from 30-second clips.
+
+### Dial: steps
+`projects.sound.dial.steps`
+
+steps
+
+### Dial: steps: what it does
+`projects.sound.dial.steps.about`
+
+How many times the model cleans up the noise. It was made for 8. Fewer is rougher; more is slower, and not always better.
+
+### Dial: noise
+`projects.sound.dial.noise`
+
+starting noise
+
+### Dial: noise: what it does
+`projects.sound.dial.noise.about`
+
+How much noise it starts from. 1 is normal, and above 1 is stranger. With a recording to start from, this is how far from it the sound can go: 0.3 stays close, and by 0.7 little of the recording is left.
+
+### Dial: guidance
+`projects.sound.dial.guidance`
+
+guidance
+
+### Dial: guidance: what it does
+`projects.sound.dial.guidance.about`
+
+How hard the sound is pushed toward your prompt. 1 is off. Above 1 pushes toward it, 0 ignores it, and below 0 pushes away from it. Any value but 1 takes twice as long.
+
+### Dial: projection
+`projects.sound.dial.projection`
+
+projection
+
+### Dial: projection: what it does
+`projects.sound.dial.projection.about`
+
+Works with guidance. 1 keeps strong guidance from overloading the sound; 0 lets it.
+
+### Dial: without
+`projects.sound.dial.without`
+
+words to avoid
+
+### Dial: without: what it does
+`projects.sound.dial.without.about`
+
+Works with guidance above 1: the sound is pushed away from these words.
+
+### Dial: first step
+`projects.sound.dial.first`
+
+adapter starts at step
+
+### Dial: first step: what it does
+`projects.sound.dial.first.about`
+
+Early steps set the overall shape, and later ones the detail. Start later to keep the model's own shape.
+
+### Dial: last step
+`projects.sound.dial.last`
+
+adapter stops after step
+
+### Dial: last step: what it does
+`projects.sound.dial.last.about`
+
+Stop early to take the adapter's shape and the model's own detail.
+
+### Dial: mix
+`projects.sound.dial.mix`
+
+second adapter
+
+### Dial: mix: what it does
+`projects.sound.dial.mix.about`
+
+Adds another adapter to the first. Both must be for the same size of model.
+
+### Dial: mix strength
+`projects.sound.dial.mixStrength`
+
+second adapter's strength
+
+### Dial: mix strength: what it does
+`projects.sound.dial.mixStrength.about`
+
+How much of the second adapter is added.
+
+### Dial: source
+`projects.sound.dial.source`
+
+recording to start from
+
+### Dial: source: what it does
+`projects.sound.dial.source.about`
+
+The sound is made from this recording and not from noise alone. Everything you have made is in the list too.
+
+### Dial: source start
+`projects.sound.dial.sourceAt`
+
+start this far into it, in seconds
+
+### Dial: source start: what it does
+`projects.sound.dial.sourceAt.about`
+
+Where in the recording to begin. Past its end there is only silence.
+
+### Dial: part from
+`projects.sound.dial.partFrom`
+
+remake from second
+
+### Dial: part from: what it does
+`projects.sound.dial.partFrom.about`
+
+The rest of the recording stays as it is.
+
+### Dial: part to
+`projects.sound.dial.partTo`
+
+remake up to second
+
+### Dial: part to: what it does
+`projects.sound.dial.partTo.about`
+
+The new part is made to fit what is before and after it.
 
 ### Licence: community
 `projects.sound.license.stability`

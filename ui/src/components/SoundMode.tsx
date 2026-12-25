@@ -4,7 +4,7 @@ import { Run, Stop } from '../icons'
 import { runCommand } from '../lib/helper'
 import { MAX_PX, mapWidth, stripZoom } from '../lib/mapWidth'
 import { useRoutePage } from '../lib/routePage'
-import { chooseSound, heardSound, useSoundChoices } from '../lib/soundChoices'
+import { chooseSound, chooseSounds, heardSound, PLAIN, useSoundChoices, type SoundChoices } from '../lib/soundChoices'
 import { playSound, seekSound, stopSound, useNowPlaying } from '../lib/soundPlayer'
 import { useHelperState } from '../hooks/useHelper'
 import { rich, say } from '../text/say'
@@ -47,7 +47,7 @@ export interface MadeSounds {
   folder: string
   created?: string
   kind: 'sounds-made'
-  items: { file: string; prompt: string; modelName: string; size: Size; adapter: boolean; strength?: number; seed: number; seconds: number; take: string }[]
+  items: { file: string; prompt: string; modelName: string; size: Size; adapter: boolean; strength?: number; seed: number; seconds: number; take: string; params?: Record<string, string> }[]
 }
 /** What the card's page shows: the route's steps, the set if it is here, and what was made with it. */
 export interface SoundFacts {
@@ -237,7 +237,7 @@ function Training({ set }: { set: SoundSet }) {
   const sizes: [string, string, string][] = [
     [say('projects.sound.sizes.parameters'), '433 million', '1.4 billion'],
     [say('projects.sound.sizes.compressor'), 'SAME-Small', 'SAME-Large'],
-    [say('projects.sound.sizes.download'), '1.7 GB', '5.2 GB'],
+    [say('projects.sound.sizes.download'), '1.9 GB', '6.9 GB'],
     [say('projects.sound.sizes.memory'), '2.1 GB', '4.0 GB'],
     [say('projects.sound.sizes.time'), '4 s', '13 s'],
   ]
@@ -390,9 +390,59 @@ function Compare({ set }: { set: SoundSet }) {
   )
 }
 
-const GB: Record<Size, string> = { small: '1.7', medium: '5.2' }
+const GB: Record<Size, string> = { small: '1.9', medium: '6.9' }
 
-/** A prompt of the student's own: the adapter, its strength, the command it runs, and everything made so far, newest first. */
+const LONGEST: Record<Size, number> = { small: 120, medium: 380 }
+
+/** A setting with its slider, its value, and what it does. */
+function Dial({ label, about, value, min, max, step, onChange, disabled }: { label: string; about: string; value: number; min: number; max: number; step: number; onChange: (n: number) => void; disabled?: boolean }) {
+  return (
+    <label className={`field sound-dial ${disabled ? 'is-off' : ''}`.trim()}>
+      <span className="sound-dial__label">
+        {label} <b>{value}</b>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} />
+      <span className="sound-dial__about">{about}</span>
+    </label>
+  )
+}
+
+/** The settings changed from the model as it comes, as they were typed. */
+const settings = (p: Record<string, string> = {}) =>
+  Object.entries(p)
+    .filter(([k]) => !['with', 'strength', 'seed', 'seconds'].includes(k))
+    .map(([k, v]) => `${k} ${v}`)
+    .join(' · ')
+
+/** The options of a sound already made, back into the sliders. */
+function again(p: Record<string, string>, prompt: string): Partial<SoundChoices> {
+  const n = (k: string, or: number) => (p[k] === undefined ? or : Number(p[k]))
+  const [from = '1', to = ''] = (p['adapter-steps'] ?? '1-').split('-')
+  const part = p.part?.split(',').map(Number)
+  return {
+    prompt,
+    with: p.with ?? '',
+    strength: n('strength', 0.5),
+    seconds: n('seconds', 30),
+    seed: p.seed ?? '',
+    steps: n('steps', PLAIN.steps),
+    guidance: n('guidance', PLAIN.guidance),
+    projection: n('projection', PLAIN.projection),
+    noise: n('noise', PLAIN.noise),
+    without: p.without ?? '',
+    stepsFrom: Number(from),
+    stepsTo: Number(to),
+    mix: p.mix ?? '',
+    mixStrength: n('mix-strength', PLAIN.mixStrength),
+    source: p.from ?? '',
+    sourceAt: n('from-at', 0),
+    part: !!part,
+    partFrom: part?.[0] ?? PLAIN.partFrom,
+    partTo: part?.[1] ?? PLAIN.partTo,
+  }
+}
+
+/** A prompt of the student's own: every setting the model has, the command they make, and everything made so far, newest first. */
 function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
   const c = useSoundChoices()
   const { status } = useHelperState()
@@ -405,7 +455,33 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
   const here = facts.sizes.includes(model.size)
   const seed = /^\d{1,9}$/.test(c.seed.trim()) ? c.seed.trim() : ''
   const prompt = c.prompt.trim() || say('projects.sound.try.placeholder')
-  const command = joinWords(['sound', 'make', set.folder, prompt, '--with', model.id, '--strength', String(c.strength), '--seconds', String(c.seconds), ...(seed ? ['--seed', seed] : []), ...(c.compare ? ['--compare'] : [])])
+  const seconds = Math.min(c.seconds, LONGEST[model.size])
+  const others = adapters.filter((m) => m.size === model.size && m.id !== model.id)
+  const mix = others.find((m) => m.id === c.mix)
+  const guided = c.guidance !== 1
+  const sources = [
+    ...[...set.originals, ...set.parts].map((o) => ({ path: `sounds/${set.folder}/${o.file}`, name: o.name })),
+    ...(facts.made?.items ?? []).map((i) => ({ path: `sounds/${facts.made!.folder}/${i.file}`, name: `${i.prompt.slice(0, 40)} · ${i.modelName} · ${i.seed}` })).reverse(),
+  ]
+  const source = sources.find((x) => x.path === c.source)
+  const first = Math.min(c.stepsFrom, c.steps)
+  const last = c.stepsTo === 0 ? c.steps : Math.max(first, Math.min(c.stepsTo, c.steps))
+  const partTo = Math.min(Math.max(c.partTo, 1), seconds)
+  const partFrom = Math.min(c.partFrom, partTo - 1)
+  // only what differs from the model as it comes, so the command stays readable
+  const command = joinWords([
+    ...['sound', 'make', set.folder, prompt, '--with', model.id, '--strength', String(c.strength), '--seconds', String(seconds)],
+    ...(seed ? ['--seed', seed] : []),
+    ...(first > 1 || last < c.steps ? ['--adapter-steps', `${first}-${last < c.steps ? last : ''}`] : []),
+    ...(mix ? ['--mix', mix.id, '--mix-strength', String(c.mixStrength)] : []),
+    ...(c.steps !== PLAIN.steps ? ['--steps', String(c.steps)] : []),
+    ...(guided ? ['--guidance', String(c.guidance)] : []),
+    ...(guided && c.projection !== 1 ? ['--projection', String(c.projection)] : []),
+    ...(guided && c.without.trim() ? ['--without', c.without.trim()] : []),
+    ...(c.noise !== 1 ? ['--noise', String(c.noise)] : []),
+    ...(source ? ['--from', source.path, ...(c.sourceAt ? ['--from-at', String(c.sourceAt)] : []), ...(c.part ? ['--part', `${partFrom},${partTo}`] : [])] : []),
+    ...(c.compare ? ['--compare'] : []),
+  ])
   const get = joinWords(['sound', 'get', model.size])
   const run = async (line: string) => {
     setBusy(line)
@@ -442,19 +518,69 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
           </select>
         </label>
         <label className="field">
-          <span className="label label--muted">{say('projects.sound.try.strength', { n: c.strength })}</span>
-          <input type="range" min={0.1} max={1} step={0.1} value={c.strength} onChange={(e) => chooseSound('strength', Number(e.target.value))} />
-        </label>
-        <label className="field">
-          <span className="label label--muted">{say('projects.sound.try.seconds', { n: c.seconds })}</span>
-          <input type="range" min={10} max={120} step={10} value={c.seconds} onChange={(e) => chooseSound('seconds', Number(e.target.value))} />
-        </label>
-        <label className="field">
           <span className="label label--muted">{say('projects.sound.try.seed')}</span>
           <input type="text" inputMode="numeric" value={c.seed} onChange={(e) => chooseSound('seed', e.target.value.replace(/\D/g, '').slice(0, 9))} />
         </label>
+        <Dial label={say('projects.sound.dial.strength')} about={say('projects.sound.dial.strength.about')} value={c.strength} min={0} max={2} step={0.05} onChange={(n) => chooseSound('strength', n)} />
+        <Dial label={say('projects.sound.dial.seconds')} about={say('projects.sound.dial.seconds.about', { n: LONGEST[model.size] })} value={seconds} min={5} max={LONGEST[model.size]} step={5} onChange={(n) => chooseSound('seconds', n)} />
+
+        <h3 className="label">{say('projects.sound.dial.making')}</h3>
+        <Dial label={say('projects.sound.dial.steps')} about={say('projects.sound.dial.steps.about')} value={c.steps} min={1} max={50} step={1} onChange={(n) => chooseSound('steps', n)} />
+        <Dial label={say('projects.sound.dial.noise')} about={say('projects.sound.dial.noise.about')} value={c.noise} min={0.1} max={2} step={0.05} onChange={(n) => chooseSound('noise', n)} />
+        <Dial label={say('projects.sound.dial.guidance')} about={say('projects.sound.dial.guidance.about')} value={c.guidance} min={-3} max={12} step={0.5} onChange={(n) => chooseSound('guidance', n)} />
+        <Dial label={say('projects.sound.dial.projection')} about={say('projects.sound.dial.projection.about')} value={c.projection} min={0} max={1} step={0.1} disabled={!guided} onChange={(n) => chooseSound('projection', n)} />
+        <label className={`field sound-dial ${guided ? '' : 'is-off'}`.trim()}>
+          <span className="sound-dial__label">{say('projects.sound.dial.without')}</span>
+          <input type="text" value={c.without} maxLength={400} disabled={!guided} onChange={(e) => chooseSound('without', e.target.value)} />
+          <span className="sound-dial__about">{say('projects.sound.dial.without.about')}</span>
+        </label>
+
+        <h3 className="label">{say('projects.sound.dial.adapter')}</h3>
+        <Dial label={say('projects.sound.dial.first')} about={say('projects.sound.dial.first.about')} value={first} min={1} max={c.steps} step={1} disabled={c.steps === 1} onChange={(n) => chooseSounds({ stepsFrom: n, stepsTo: c.stepsTo && Math.max(n, c.stepsTo) })} />
+        <Dial label={say('projects.sound.dial.last')} about={say('projects.sound.dial.last.about')} value={last} min={1} max={c.steps} step={1} disabled={c.steps === 1} onChange={(n) => chooseSounds({ stepsTo: n === c.steps ? 0 : n, stepsFrom: Math.min(n, c.stepsFrom) })} />
+        <label className="field sound-dial">
+          <span className="sound-dial__label">{say('projects.sound.dial.mix')}</span>
+          <select value={mix?.id ?? ''} onChange={(e) => chooseSound('mix', e.target.value)}>
+            <option value="">{say('projects.sound.dial.none')}</option>
+            {others.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <span className="sound-dial__about">{say('projects.sound.dial.mix.about')}</span>
+        </label>
+        <Dial label={say('projects.sound.dial.mixStrength')} about={say('projects.sound.dial.mixStrength.about')} value={c.mixStrength} min={0} max={2} step={0.05} disabled={!mix} onChange={(n) => chooseSound('mixStrength', n)} />
+
+        <h3 className="label">{say('projects.sound.dial.from')}</h3>
+        <label className="field sound-dial">
+          <span className="sound-dial__label">{say('projects.sound.dial.source')}</span>
+          {/* at full noise nothing of the recording is left, so choosing one turns the noise down */}
+          <select value={source?.path ?? ''} onChange={(e) => chooseSounds({ source: e.target.value, part: false, noise: e.target.value ? (c.noise === 1 ? 0.5 : c.noise) : 1 })}>
+            <option value="">{say('projects.sound.dial.none')}</option>
+            {sources.map((x) => (
+              <option key={x.path} value={x.path}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          <span className="sound-dial__about">{say('projects.sound.dial.source.about')}</span>
+        </label>
+        <Dial label={say('projects.sound.dial.sourceAt')} about={say('projects.sound.dial.sourceAt.about')} value={c.sourceAt} min={0} max={200} step={5} disabled={!source} onChange={(n) => chooseSound('sourceAt', n)} />
+        <button type="button" role="checkbox" aria-checked={c.part && !!source} disabled={!source} className="sound-keep__way" onClick={() => chooseSounds({ part: !c.part, noise: c.part ? 0.5 : 1 })}>
+          {c.part && source ? '■' : '□'} {say('projects.sound.dial.part')}
+        </button>
+        {c.part && source && (
+          <>
+            <Dial label={say('projects.sound.dial.partFrom')} about={say('projects.sound.dial.partFrom.about')} value={partFrom} min={0} max={seconds - 1} step={1} onChange={(n) => chooseSounds({ partFrom: n, partTo: Math.max(c.partTo, n + 1) })} />
+            <Dial label={say('projects.sound.dial.partTo')} about={say('projects.sound.dial.partTo.about')} value={partTo} min={1} max={seconds} step={1} onChange={(n) => chooseSounds({ partTo: n, partFrom: Math.min(c.partFrom, n - 1) })} />
+          </>
+        )}
         <button type="button" role="checkbox" aria-checked={c.compare} className="sound-keep__way" onClick={() => chooseSound('compare', !c.compare)}>
           {c.compare ? '■' : '□'} {say('projects.sound.try.compare')}
+        </button>
+        <button type="button" className="text-button sound-next" onClick={() => chooseSounds({ ...PLAIN, strength: 0.5, seconds: 30 })}>
+          {say('projects.sound.dial.reset')}
         </button>
       </form>
       {!here && (
@@ -465,7 +591,7 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
       )}
       {model.size === 'medium' && memory !== undefined && memory < 32 && <p className="sound-text voice-choice__warn">{say('projects.sound.try.memory', { memory })}</p>}
       <CommandPreview command={command} onRun={() => void run(command)} disabled={!here || !!busy} running={busy === command} label={say('projects.sound.try.make')} />
-      {busy === command && <Loading label={say('projects.sound.try.busy')} about={(model.size === 'medium' ? 20 : 10) * (c.compare ? 2 : 1)} />}
+      {busy === command && <Loading label={say('projects.sound.try.busy')} about={Math.round((model.size === 'medium' ? 8 : 5) + (model.size === 'medium' ? 0.045 : 0.012) * seconds * c.steps * (guided ? 2 : 1)) * (c.compare ? 2 : 1)} />}
       {failed && <p className="voice-choice__warn">{say('projects.sound.try.failed')}</p>}
       {takes.length > 0 && (
         <section>
@@ -475,10 +601,16 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
               <article key={take[0].take} className="sound-take">
                 <p>{take[0].prompt}</p>
                 <span className="label label--muted">{say('projects.sound.try.madeLine', { seed: take[0].seed, seconds: take[0].seconds })}</span>
+                {settings(take[0].params) && <span className="label label--muted">{settings(take[0].params)}</span>}
                 {take.map((i) => {
                   const name = i.adapter ? say('projects.sound.try.madeWith', { name: i.modelName, strength: i.strength ?? 0 }) : i.modelName
                   return <ClipButton key={i.file} path={`sounds/${facts.made!.folder}/${i.file}`} group={i.take} label={`${i.prompt}, ${name}`} name={name} heard="made" />
                 })}
+                {take[0].params && (
+                  <button type="button" className="text-button sound-next" onClick={() => chooseSounds(again(take[0].params!, take[0].prompt))}>
+                    {say('projects.sound.try.again')}
+                  </button>
+                )}
               </article>
             ))}
           </div>

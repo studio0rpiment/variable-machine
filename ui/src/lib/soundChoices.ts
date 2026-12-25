@@ -17,12 +17,32 @@ export interface SoundChoices {
   seed: string
   seconds: number
   compare: boolean
+  steps: number
+  guidance: number
+  projection: number
+  noise: number
+  without: string
+  /** the steps the adapter is added in; to 0: the last */
+  stepsFrom: number
+  stepsTo: number
+  /** a second adapter, by id, and its strength */
+  mix: string
+  mixStrength: number
+  /** a recording to start from, by its path in the workspace, and where in it */
+  source: string
+  sourceAt: number
+  /** remake only a part of it, between two times */
+  part: boolean
+  partFrom: number
+  partTo: number
   /** which steps' sounds have been played: originals, parts, compare */
   heard: string[]
 }
 
 const KEY = 'variable-machine.sound'
-const DEFAULTS: SoundChoices = { group: '', keep: true, prompt: '', with: '', strength: 0.5, seed: '', seconds: 30, compare: true, heard: [] }
+/** Every setting past the first few, as the model has it when nothing is changed. */
+export const PLAIN = { steps: 8, guidance: 1, projection: 1, noise: 1, without: '', stepsFrom: 1, stepsTo: 0, mix: '', mixStrength: 0.5, source: '', sourceAt: 0, part: false, partFrom: 5, partTo: 10 }
+const DEFAULTS: SoundChoices = { group: '', keep: true, prompt: '', with: '', strength: 0.5, seed: '', seconds: 30, compare: true, heard: [], ...PLAIN }
 
 let choices: SoundChoices = DEFAULTS
 try {
@@ -36,8 +56,12 @@ const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l
 export const useSoundChoices = () => useSyncExternalStore(subscribe, () => choices)
 
 export function chooseSound<K extends keyof SoundChoices>(k: K, v: SoundChoices[K]) {
-  if (choices[k] === v) return
-  choices = { ...choices, [k]: v }
+  if (choices[k] !== v) chooseSounds({ [k]: v } as Partial<SoundChoices>)
+}
+
+/** Several at once. */
+export function chooseSounds(more: Partial<SoundChoices>) {
+  choices = { ...choices, ...more }
   try {
     localStorage.setItem(KEY, JSON.stringify(choices))
   } catch {

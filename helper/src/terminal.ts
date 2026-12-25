@@ -75,9 +75,9 @@ const HELP = `commands
                                                    voices: soprano robot baritone (Soprano), aiden ryan serena vivian (Qwen3-TTS)
   listen audio/<set>/<file>.wav [--language English]   a speech model writes down what it hears
 
-  sound get <small|medium>                        Stable Audio 3, by Stability AI (1.7 or 5.2 GB): makes sound from words
+  sound get <small|medium>                        Stable Audio 3, by Stability AI (1.9 or 6.9 GB): makes sound from words
   sound folder <path>                             use a copy of Stable Audio 3 that is already on this Mac
-  sound make <set> "<prompt>" [--with <adapter>] [--strength 0.5] [--seed n] [--seconds 30] [--compare]   a sound from your own words: workspace/sounds/<set>-made/
+  sound make <set> "<prompt>" [--with <adapter>] [--strength 0.5] [--seed n] [--seconds 30] [--compare]   a sound from your own words: workspace/sounds/<set>-made/ (sound make alone lists every option)
 
   model get kandinsky                             Kandinsky 2.2, a picture encoder and decoder for the latent image (9 GB): workspace/tools/kandinsky/
   latent example <set>                            a made-up person's photo roll, three screenshots drawn from prompts, to try the card

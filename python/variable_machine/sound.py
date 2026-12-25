@@ -8,19 +8,22 @@ trained on a set of recordings) is added at a strength from 0 to 1.
 
   sound.py get  --code <folder> --size small|medium
   sound.py make --code <folder> --jobs '<json>'
-      [{"size": …, "prompt": …, "seed": …, "seconds": …, "out": …, "adapter": …, "strength": …}]
+      [{"size": …, "prompt": …, "seed": …, "seconds": …, "out": …, "adapters": [["file", "strength=0.5", "steps=1-8"], …],
+        "options": {"steps": 8, "cfg": 1, …}, "source": …, "source_at": 0}]
 """
 
 import argparse
 import json
 import os
+import subprocess
 import sys
+import tempfile
 
 # each size's model and the audio compressor it was made with
 SIZES = {"small": ("sm-music", "same-s"), "medium": ("medium", "same-l")}
 FILES = {
-    "small": ["dit_sm-music_f16", "same_s_decoder_f32", "t5gemma_f16"],
-    "medium": ["dit_medium_f16", "same_l_decoder_f32", "t5gemma_f16"],
+    "small": ["dit_sm-music_f16", "same_s_decoder_f32", "same_s_encoder_f32", "t5gemma_f16"],
+    "medium": ["dit_medium_f16", "same_l_decoder_f32", "same_l_encoder_f32", "t5gemma_f16"],
 }
 
 
@@ -54,13 +57,33 @@ def main():
             print("  this one is silent: try another seed, or a lower strength", flush=True)
 
     sa3.save_wav = save
+    read = sa3.read_wav
+
+    def read_from(path, at):
+        """The recording to start from, any format, from `at` seconds in."""
+        import soundfile as sf
+
+        x, sr = sf.read(path, always_2d=True, dtype="float32")
+        x = np.repeat(x, 2, axis=1).T if x.shape[1] == 1 else x.T[:2]
+        if sr != 44100:  # the model works at 44,100 samples a second; afconvert is part of macOS
+            with tempfile.TemporaryDirectory() as d:
+                wav = os.path.join(d, "44100.wav")
+                subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@44100", "-c", "2", path, wav], check=True)
+                x = read(wav)
+        return x[:, int(at * 44100):]
+
     jobs = json.loads(a.jobs)
     for n, j in enumerate(jobs, 1):
-        print(f"\n{n} of {len(jobs)}: {'with the adapter' if j.get('adapter') else 'without an adapter'}, seed {j['seed']}", flush=True)
+        print(f"\n{n} of {len(jobs)}: {'with the adapter' if j.get('adapters') else 'without an adapter'}, seed {j['seed']}", flush=True)
         dit, decoder = SIZES[j["size"]]
         sys.argv = ["sa3_mlx.py", "--dit", dit, "--decoder", decoder, "--prompt", j["prompt"], "--seed", str(j["seed"]), "--seconds", str(j["seconds"]), "--out", j["out"]]
-        if j.get("adapter"):
-            sys.argv += ["--lora", j["adapter"], "--lora-strength", str(j["strength"])]
+        for ad in j.get("adapters", []):
+            sys.argv += ["--lora", *ad]
+        # one word each, so a value that starts with a minus isn't read as a flag
+        sys.argv += [f"--{k}={v}" for k, v in j.get("options", {}).items()]
+        if j.get("source"):
+            sys.argv += ["--init-audio", j["source"]]
+            sa3.read_wav = lambda path, at=j.get("source_at", 0): read_from(path, at)
         sa3.main()
 
 

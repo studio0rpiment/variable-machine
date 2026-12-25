@@ -1320,7 +1320,13 @@ img.move-view__picture { transform: none; }
 .sound-keep__way { text-align: left; min-height: 2rem; }
 .sound-keep__way[aria-checked="true"] { color: var(--act); }
 .sound-next { justify-self: start; }
-.sound-try { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem 1.5rem; align-items: end; width: 100%; max-width: 64rem; }
+.sound-try { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem 1.5rem; align-items: start; width: 100%; max-width: 64rem; }
+.sound-try h3 { grid-column: 1 / -1; padding-top: 0.6rem; border-top: 1px solid var(--muted); }
+.sound-dial { align-self: start; }
+.sound-dial__label b { color: var(--act); font-weight: normal; font-variant-numeric: tabular-nums; }
+.sound-dial__about { color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+.sound-dial.is-off > :not(.sound-dial__about) { opacity: 0.4; }
+.sound-keep__way:disabled { opacity: 0.4; }
 .sound-try .sound-keep__way { grid-column: 1 / -1; justify-self: start; }
 .sound-try__prompt { grid-column: 1 / -1; }
 .sound-try input[type="range"] { width: 100%; }
