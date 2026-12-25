@@ -526,7 +526,7 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
           <span className="label label--muted">{say('projects.sound.try.prompt')}</span>
           <input type="text" value={c.prompt} maxLength={400} placeholder={say('projects.sound.try.placeholder')} onChange={(e) => chooseSound('prompt', e.target.value)} />
         </label>
-        <label className="field">
+        <label className="field sound-try__prompt">
           <span className="label label--muted">{say('projects.sound.try.with')}</span>
           <select value={model.id} onChange={(e) => chooseSound('with', e.target.value)}>
             {adapters.map((m) => (
@@ -558,7 +558,7 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
         <h3 className="label">{say('projects.sound.dial.adapter')}</h3>
         <Dial label={say('projects.sound.dial.first')} about={say('projects.sound.dial.first.about')} value={first} min={1} max={c.steps} step={1} disabled={c.steps === 1} onChange={(n) => chooseSounds({ stepsFrom: n, stepsTo: c.stepsTo && Math.max(n, c.stepsTo) })} />
         <Dial label={say('projects.sound.dial.last')} about={say('projects.sound.dial.last.about')} value={last} min={1} max={c.steps} step={1} disabled={c.steps === 1} onChange={(n) => chooseSounds({ stepsTo: n === c.steps ? 0 : n, stepsFrom: Math.min(n, c.stepsFrom) })} />
-        <label className="field sound-dial">
+        <label className="field sound-dial sound-try__prompt">
           <span className="sound-dial__label">{say('projects.sound.dial.mix')}</span>
           <select value={mix?.id ?? ''} onChange={(e) => chooseSound('mix', e.target.value)}>
             <option value="">{say('projects.sound.dial.none')}</option>

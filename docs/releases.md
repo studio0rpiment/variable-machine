@@ -2,6 +2,23 @@
 
 Every release of Variable Machine, newest first. Downloads are on the [releases page](https://github.com/studio0rpiment/variable-machine/releases).
 
+## v0.7.0: sound style, an adapter trained on your own music (2026-12-25)
+
+**Sound style, a new card on Projects**
+- An adapter trained on your own music, for Stable Audio 3, a diffusion model by Stability AI that makes sound from words. An adapter is a small file added to the model that leans it toward the recordings it learned from.
+- The page has four steps: listen to the original recordings, see how each adapter was trained, compare the results clip by clip, then write a prompt of your own. While one clip plays, choosing another carries on from the same moment.
+- A slider for every setting the model has: the adapter's strength, the length, the steps, the starting noise, the guidance, a second adapter, a recording to start from, and remaking only a part of it. Each says what it does.
+- Each part has its plain name with the technical term in parentheses, such as "words to avoid (negative prompt)".
+- New commands: `sound get small` (1.9 GB) or `sound get medium` (6.9 GB), `sound folder` and `sound make`. `zip`, `unzip` and `trash` take sounds too.
+
+**What to know first**
+- The card needs a set: recordings, adapters and examples, in one zip. The set made for this card belongs to its musicians and is not part of this download.
+- Training on your own recordings isn't on the card yet.
+- The medium model has only been tried on a Mac with 32 GB of memory. The small model uses about 2 GB.
+- Stable Audio 3 comes under the Stability AI Community License, and its text encoder under Google's Gemma Terms of Use. By downloading it you accept both. Powered by Stability AI.
+
+The notes for v0.6.0 to v0.6.3 are on the [releases page](https://github.com/studio0rpiment/variable-machine/releases).
+
 ## v0.5.4: latent image on a smaller Mac, pictures open large, a terminal you can resize (2026-11-24)
 
 **Latent image on a Mac with less than 16 GB**
