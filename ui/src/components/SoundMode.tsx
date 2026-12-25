@@ -517,9 +517,10 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
             ))}
           </select>
         </label>
-        <label className="field">
-          <span className="label label--muted">{say('projects.sound.try.seed')}</span>
+        <label className="field sound-dial">
+          <span className="sound-dial__label">{say('projects.sound.try.seed')}</span>
           <input type="text" inputMode="numeric" value={c.seed} onChange={(e) => chooseSound('seed', e.target.value.replace(/\D/g, '').slice(0, 9))} />
+          <span className="sound-dial__about">{say('projects.sound.try.seed.about')}</span>
         </label>
         <Dial label={say('projects.sound.dial.strength')} about={say('projects.sound.dial.strength.about')} value={c.strength} min={0} max={2} step={0.05} onChange={(n) => chooseSound('strength', n)} />
         <Dial label={say('projects.sound.dial.seconds')} about={say('projects.sound.dial.seconds.about', { n: LONGEST[model.size] })} value={seconds} min={5} max={LONGEST[model.size]} step={5} onChange={(n) => chooseSound('seconds', n)} />

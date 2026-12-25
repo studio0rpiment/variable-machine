@@ -2392,7 +2392,12 @@ adapter
 ### Prompt: seed
 `projects.sound.try.seed`
 
-seed (empty: a new one each time)
+seed
+
+### Prompt: seed, what it does
+`projects.sound.try.seed.about`
+
+Any whole number: it picks the noise the sound starts from. Empty is a new one each time. Keep the same seed to hear what one slider does; change it for a new beat.
 
 ### Prompt: compare
 `projects.sound.try.compare`
