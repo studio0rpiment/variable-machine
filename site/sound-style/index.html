@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sound Style</title>
-<meta name="description" content="Makes new sounds from your words with Stable Audio 3 and adapters trained on one song. Hear how each adapter was trained, compare the results, then write your own prompt. On an Apple Silicon Mac.">
+<meta name="description" content="Trains an adapter for Stable Audio 3 on your own songs, one or many, then makes new sounds from your words. On an Apple Silicon Mac.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/site.css">
 <meta property="og:title" content="Sound Style">
-<meta property="og:description" content="New sounds from your words, with adapters trained on one song, made on your own Mac.">
+<meta property="og:description" content="Train on your own songs, one or many, then make new sounds from your words, on your own Mac.">
 <meta property="og:image" content="https://variablemachine.orpiment.studio/sound-style/sound-style.png">
 </head>
 <body data-zip="sound-style">
 <section class="project-top">
-  <img src="/sound-style/sound-style.png" alt="Sound Style's page: the route from recordings through clips and an adapter to a new sound, with Stable Audio 3 above it and your prompt below, and the first step, listening to the originals, under the map.">
+  <img src="/sound-style/sound-style.png" alt="Sound Style's page: the route from recordings through clips and an adapter to a new sound, with Stable Audio 3 above it and your prompt below, and the first step, bringing in your recordings, under the map.">
 </section>
 <main>
   <h1>Sound Style</h1>
-  <p class="lead">Makes new sounds from your words with Stable Audio 3, a diffusion model by Stability AI: it starts from noise and turns it, step by step, into sound that fits a prompt. The model is fine-tuned on one song and its stems with adapters, small files added to the model that lean it toward the recordings they learned from (LoRA). You hear the recordings, see how each adapter was trained, compare the results clip by clip, then write a prompt of your own.</p>
+  <p class="lead">Trains Stable Audio 3, a diffusion model by Stability AI that makes sound from words, on your own songs: one or many. You bring in the recordings, say what each one is, and train an adapter, a small file added to the model that leans it toward what the songs have in common (LoRA). Then you write a prompt and hear it with your adapter and without.</p>
 
   <p><strong>Install <span class="version">v0.5.4</span>:</strong> open Terminal (cmd-space, type <em>Terminal</em>, press Return), paste this line and press Return. Install Ollama and Node first: <a href="#start">what you need</a>.</p>
   <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s sound</code><button class="copy" type="button">copy</button></div>
@@ -26,11 +26,14 @@
     <a class="button" href="/">Variable Machine</a>
     <a class="button" href="https://github.com/studio0rpiment/variable-machine">The code on GitHub</a>
   </div>
-  <p class="note">Free for teaching, study and personal use (<a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial</a>). It runs entirely on your own Mac: your prompts and the sounds you make stay on it. Powered by Stability AI.</p>
+  <p class="note">Free for teaching, study and personal use (<a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial</a>). It runs entirely on your own Mac: your recordings, your prompts and the sounds you make stay on it. Powered by Stability AI.</p>
 
   <h2 id="start">Start here</h2>
-  <p><strong>You need:</strong> a Mac with Apple Silicon (M1 or later) and macOS 14 or later. Stable Audio 3 comes in two sizes here: the small model is a 1.9 GB download and uses about 2 GB of memory; the medium is 6.9 GB and has only been tried on a Mac with 32 GB of memory.</p>
-  <p><strong>And a set:</strong> the song, its adapters and the examples, in one zip. It belongs to its musicians and isn't in this download: ask whoever gave you this project for it. Without the set, the page can't make sounds.</p>
+  <p><strong>You need:</strong> a Mac with Apple Silicon (M1 or later) and macOS 14 or later, and recordings you made or have permission to train on. Stable Audio 3 comes in two sizes here:</p>
+  <ul>
+    <li><strong>small:</strong> a 2.8 GB download. Training used 5.5 GB of memory and took 10 to 20 minutes for 1,000 steps on an M1 Pro: longer when other apps filled its memory.</li>
+    <li><strong>medium:</strong> a 9.8 GB download. Training used 8.9 GB of memory and took about 35 minutes for 1,000 steps, with nothing else open. It has only been tried on a Mac with 32 GB of memory.</li>
+  </ul>
   <ol class="steps">
     <li><div>
       <strong>Install two things</strong> <span class="muted">(once)</span>
@@ -43,27 +46,30 @@
       <strong>Paste one line into Terminal</strong>
       <div class="cmd"><code>curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s sound</code><button class="copy" type="button">copy</button></div>
       <p>It downloads Sound Style into a <code>sound-style</code> folder in your home folder, makes a <strong>Sound Style</strong> app in Applications, and opens it. The first time it installs the training tools (Python and MLX), which takes a few minutes. Then it opens <code>http://localhost:4825</code> in your browser. <a href="/install.sh">Read the install script</a>. To put it somewhere else, on a drive for example, choose <em>where it goes</em> under the line at the top: a folder you choose in the Mac's folder chooser when it installs (<code>--choose</code>), or one you name (<code>--into</code>). Updates go to the same place. The drive needs to be formatted for Macs (APFS or Mac OS Extended).</p>
-      <p><strong>Next time,</strong> open <strong>Sound Style</strong> like any other app. <strong>To stop it,</strong> close its Terminal window. <strong>To update it,</strong> paste the same line again: your sounds stay as they are.</p>
+      <p><strong>Next time,</strong> open <strong>Sound Style</strong> like any other app. <strong>To stop it,</strong> close its Terminal window. <strong>To update it,</strong> paste the same line again: your songs, adapters and sounds stay as they are.</p>
     </div></li>
     <li><div>
-      <strong>Bring in the set</strong>
-      <p>Put its zip, <code>sounds-aveu.zip</code>, in <code>sound-style/workspace/shared</code>, then run the page's first command, which unzips it. The page downloads the model when you reach your own prompt. Each step shows the command it runs.</p>
+      <strong>Bring in your songs</strong>
+      <p>Choose the recordings on the page (.wav, .aiff, .flac, .mp3 or .m4a), or give it a folder. It copies them and only reads the originals. The page downloads the model when you reach training. Each step shows the command it runs.</p>
     </div></li>
   </ol>
 
   <h2>The steps</h2>
   <dl class="tabs">
-    <dt>listen</dt><dd>Play the two original recordings the adapters learned from.</dd>
-    <dt>training</dt><dd>See how a song becomes 30-second clips, each described in words, and how each adapter was trained: on the whole track, on the stems (the separate recordings of each part), or on both.</dd>
-    <dt>compare</dt><dd>Play the same prompt made by the small and the medium model, with and without an adapter. Choosing another clip carries on from the same moment.</dd>
+    <dt>songs</dt><dd>Bring in one song or many. On several, the adapter learns what they have in common.</dd>
+    <dt>words</dt><dd>Say what each song is: style, instruments, voice, tempo, mood. In your prompt, those words call up that sound.</dd>
+    <dt>train</dt><dd>Choose which songs to train on, the model's size and the number of steps. The songs are cut into 30-second clips for you. Every adapter you train is kept, so you can compare them.</dd>
     <dt>prompt</dt><dd>Write your own prompt, with a slider for every setting: the adapter's strength, the length, the steps, the guidance, a second adapter, a recording to start from. Make the same sound without the adapter, to compare.</dd>
   </dl>
 
   <h2>What you end up with</h2>
-  <p>New sounds from your own prompts, as WAV files on your Mac, each kept with the prompt, seed and settings that made it.</p>
+  <p>An adapter for each training (18 MB for the small model, 38 MB for the medium), and new sounds from your own prompts as WAV files, each kept with the prompt, seed and settings that made it.</p>
+
+  <h2>The example</h2>
+  <p>The page can also show a finished example: one song, with adapters trained on the whole track, on its stems and on both, and the results side by side. The song belongs to its musicians, so the example is a separate zip and isn't in this download.</p>
 
   <h2>What it can't do</h2>
-  <p>It doesn't train on your own recordings yet: the adapters come with the set, already trained. It doesn't train a diffusion model from nothing either; an adapter adds to a model Stability AI trained. The adapters learned from 30-second clips, so they can't learn how a whole song develops. The high frequencies are the model's weakest part.</p>
+  <p>It doesn't train a diffusion model from nothing: an adapter adds to a model Stability AI trained. It learns from 30-second clips, so it can't learn how a whole song develops. From a few minutes of music it may copy rather than learn a style. The high frequencies are the model's weakest part.</p>
 
   <h2>Part of Variable Machine</h2>
   <p>Sound Style is one project from <a href="/">Variable Machine</a>, on its own: the same walkthrough, with only what this project uses. It runs on its own port, so it can run beside Variable Machine, and keeps its own workspace. The other projects:</p>
@@ -75,7 +81,7 @@
   </div>
 
   <h2>Removing it</h2>
-  <p>Drag the <code>sound-style</code> folder in your home folder, and the <strong>Sound Style</strong> app in Applications, to the Trash. The set and the sounds you made are in that folder, so move out any sounds you want to keep first. The models it downloaded are in <code>variable-machine-models</code> in your home folder, shared with Variable Machine and the other projects; drag it to the Trash too if nothing else uses it. Ollama and Node stay, for anything else that uses them.</p>
+  <p>Drag the <code>sound-style</code> folder in your home folder, and the <strong>Sound Style</strong> app in Applications, to the Trash. The copies of your songs, your adapters and the sounds you made are in that folder, so move out anything you want to keep first. The models it downloaded are in <code>variable-machine-models</code> in your home folder, shared with Variable Machine and the other projects; drag it to the Trash too if nothing else uses it. Ollama and Node stay, for anything else that uses them.</p>
 
   <footer>
     <p>Sound Style, from Variable Machine, by <a href="https://orpiment.studio">Studio Orpiment</a> · Kevin Patton. Code: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">PolyForm Noncommercial 1.0.0</a>; commercial use by license. Documents: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Stable Audio 3: <a href="https://stability.ai/community-license">Stability AI Community License</a>; its text encoder: <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a>.</p>

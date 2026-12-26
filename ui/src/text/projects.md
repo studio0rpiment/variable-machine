@@ -2072,17 +2072,17 @@ sound style · an adapter trained on your own music
 ### What it does
 `projects.sound.does`
 
-Fine-tunes Stable Audio 3, a diffusion model that makes sound from words, on one song and its stems. You hear the two recordings it learned from, how each adapter was trained, and the same prompts made by the small and the medium model, side by side. Then you write a prompt of your own, with a slider for every setting the model has.
+Fine-tunes Stable Audio 3, a diffusion model that makes sound from words, on your own recordings: one song or many. You bring in the songs, say what each one is, and train one adapter on them. Then you write a prompt of your own, with a slider for every setting the model has.
 
 ### What you end up with
 `projects.sound.get`
 
-new sounds from your own prompts, made on this Mac with an adapter trained on the song, and the same prompt without the adapter to compare
+new sounds from your own prompts, made on this Mac with an adapter trained on your songs, and the same prompt without the adapter to compare
 
 ### What it can't do
 `projects.sound.limits`
 
-It doesn't train a diffusion model from nothing: it adds a small file, an adapter, to a model Stability AI trained. It learns from 30-second clips, so it can't learn how a whole song develops. The high frequencies are its weakest part. Training on your own recordings isn't on this card yet.
+It doesn't train a diffusion model from nothing: it adds a small file, an adapter, to a model Stability AI trained. It learns from 30-second clips, so it can't learn how a whole song develops. The high frequencies are its weakest part.
 
 ### Step: listen
 `projects.sound.listen`
@@ -2092,7 +2092,7 @@ listen to the two originals: the training material
 ### Step: bring the set
 `projects.sound.bring`
 
-bring in the song, its adapters and the examples: put the set's zip in workspace/shared, then unzip it
+bring in the example, a song with its adapters and results: put the set's zip in workspace/shared, then unzip it
 
 ### Step: training
 `projects.sound.training`
@@ -2157,7 +2157,7 @@ trained by Stability AI, unchanged (latent diffusion model)
 ### Under the box: recordings
 `projects.sound.cap.recordings`
 
-the song and its stems
+one song or many
 
 ### Under the box: clips
 `projects.sound.cap.clips`
@@ -2184,10 +2184,220 @@ made from noise (sampling)
 
 same prompt, same seed
 
+### Own: which recordings
+`projects.sound.own.which`
+
+the recordings to work with
+
+### Own: the example
+`projects.sound.own.example`
+
+the example: one song, adapters already trained
+
+### Own: a new set
+`projects.sound.own.new`
+
+new: your own songs
+
+### Own: step, songs
+`projects.sound.own.stepSongs`
+
+bring in your recordings: one song or many
+
+### Own: step, words
+`projects.sound.own.stepWords`
+
+say what each song is
+
+### Own: step, train
+`projects.sound.own.stepTrain`
+
+train an adapter on them
+
+### Own: songs here
+`projects.sound.own.songsHere`
+
+{n} brought in
+
+### Own: adapters here
+`projects.sound.own.adaptersHere`
+
+{n} trained
+
+### Own: about
+`projects.sound.own.about`
+
+An **adapter** is a small file that leans the model toward the recordings it learned from. Trained on one song, it learns that song. Trained on several, it learns what they have in common, so choose songs that share the style you want. Each song is copied; the originals are only read.
+
+### Own: rights
+`projects.sound.own.rights`
+
+Use recordings you made, or have permission to train on. They stay on this Mac.
+
+### Own: name
+`projects.sound.own.name`
+
+a name for this set of songs
+
+### Own: choose
+`projects.sound.own.choose`
+
+choose recordings…
+
+### Own: more
+`projects.sound.own.more`
+
+add more recordings…
+
+### Own: folder
+`projects.sound.own.folder`
+
+or every recording in a folder on this Mac, by its path
+
+### Own: not audio
+`projects.sound.own.notAudio`
+
+Choose .wav, .aiff, .flac, .mp3 or .m4a files.
+
+### Own: copying
+`projects.sound.own.copying`
+
+copying {n} of {of}: {name}
+
+### Own: not copied
+`projects.sound.own.notCopied`
+
+{name} couldn't be copied. It can be up to 1 GB, and the disk needs room for it.
+
+### Own: remove
+`projects.sound.own.remove`
+
+remove
+
+### Own: remove, said aloud
+`projects.sound.own.removeLabel`
+
+move {name} to the Trash
+
+### Own: songs first
+`projects.sound.own.first`
+
+Bring in at least one song first (step 1).
+
+### Own: words
+`projects.sound.own.words`
+
+Training ties the sound of a song to the words that describe it (its **caption**). Later, those words in your prompt call up that sound. A song left empty is described by its name.
+
+### Own: words, how
+`projects.sound.own.wordsHow`
+
+Name the style, the instruments, the voice, the tempo and the mood. Use the same words for what the songs share, and different words for what sets one apart. Each song is cut into 30-second clips; words for how loud, bright and busy a clip is are measured and added for you.
+
+### Own: words, example
+`projects.sound.own.wordsExample`
+
+ambient, bowed strings, slow, dark
+
+### Own: save
+`projects.sound.own.save`
+
+save these words
+
+### Own: train
+`projects.sound.own.train`
+
+All the songs you choose go into **one adapter**. A longer song gives more clips, so it counts for more. To compare, train another adapter on some of the songs: each is kept.
+
+### Own: which songs
+`projects.sound.own.whichSongs`
+
+train on
+
+### Own: total
+`projects.sound.own.total`
+
+songs: {songs} · {length} in all
+
+### Own: none chosen
+`projects.sound.own.noneChosen`
+
+Choose at least one song.
+
+### Own: few
+`projects.sound.own.few`
+
+Under five minutes of music is little: the adapter may copy it rather than learn a style.
+
+### Own: undescribed
+`projects.sound.own.unsaid`
+
+Songs without words: {n}. Their names are used instead (step 2).
+
+### Own: size
+`projects.sound.own.size`
+
+the model to train on
+
+### Own: size, line
+`projects.sound.own.sizeLine`
+
+{gb} GB of memory, about {minutes} minutes for 1,000 steps
+
+### Own: memory
+`projects.sound.own.memory`
+
+This Mac has {memory} GB of memory. Training on the medium model hasn't been tried on less than 32 GB.
+
+### Own: steps
+`projects.sound.own.steps`
+
+training steps
+
+### Own: steps, about
+`projects.sound.own.stepsAbout`
+
+In one step the model hears one clip and the adapter is corrected a little. More steps bring it closer to your songs; too many and it repeats them.
+
+### Own: needs
+`projects.sound.own.needs`
+
+Training needs the **base model** of Stable Audio 3 {size}, the version from before it was made faster: {gb} GB to download, once. By getting it you accept Stability AI's Community License and Google's Gemma terms.
+
+### Own: time
+`projects.sound.own.time`
+
+About {minutes} minutes on an M1 Pro, and up to twice that when other apps fill its memory, so close what you can. Keep the Mac awake and plugged in. If you stop it early, you keep the adapter as it is at that step.
+
+### Own: go
+`projects.sound.own.go`
+
+train
+
+### Own: training
+`projects.sound.own.training`
+
+training the adapter
+
+### Own: failed
+`projects.sound.own.failed`
+
+The training didn't finish. The lines in the terminal say why.
+
+### Own: adapters
+`projects.sound.own.adapters`
+
+adapters trained so far
+
+### Own: train first
+`projects.sound.own.trainFirst`
+
+Train an adapter first (step 3).
+
 ### The set isn't here
 `projects.sound.notHere`
 
-The recordings are not part of Variable Machine, so they come as a separate zip. Put `{zip}` in workspace/shared, then run the command above.
+The example's recordings are not part of Variable Machine, so they come as a separate zip. If you don't have it, choose your own songs above. Put `{zip}` in workspace/shared, then run the command above.
 
 ### Originals: what they are
 `projects.sound.originals.about`

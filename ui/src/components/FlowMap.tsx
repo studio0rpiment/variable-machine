@@ -156,7 +156,7 @@ export const WIRES: Wire[] = [
   { from: 'gesture-train', to: 'gesture', label: 'your gesture model', points: [[740, 712], [994, 712]], at: [746, 706], anchor: 'start' },
   { from: 'recordings', to: 'sound-clips', label: 'cut up', points: [[210, 802], [300, 802]], at: [216, 796], anchor: 'start' },
   { from: 'sound-clips', to: 'sound-train', label: 'clips to imitate', points: [[450, 802], [590, 802]], at: [456, 796], anchor: 'start' },
-  { from: 'sound-train', to: 'sound', label: 'an adapter: the song\'s sound', points: [[740, 802], [994, 802]], at: [746, 796], anchor: 'start' },
+  { from: 'sound-train', to: 'sound', label: 'an adapter: your songs\' sound', points: [[740, 802], [994, 802]], at: [746, 796], anchor: 'start' },
 ]
 
 /** A wire on the wider map: one drawn by route() is routed again, so its bend stays at 45°. */
@@ -196,10 +196,10 @@ const RUNS: Record<string, string[]> = {
   'made-images': ['model get cutout', 'model get depth', 'model get select'],
   'made-speech': ['speak …   Soprano-1.1-80M, Apache 2.0', 'listen …  Qwen3-ASR-0.6B, Apache 2.0'],
   'gesture-train': ['model get hands', 'gesture train studio-hands'],
-  recordings: ['unzip workspace/shared/sounds-aveu.zip   (the song, its adapters, the examples)'],
-  'sound-clips': ['(done for you: the sound style project shows the clips and their descriptions)'],
-  'sound-train': ['(done for you: the sound style project shows how each adapter was trained)'],
-  sound: ['sound get small', 'sound make aveu "french pop, slow intro then intense"'],
+  recordings: ['sound add my-songs ~/Music/my-songs', '(or choose the files on the sound style project)'],
+  'sound-clips': ['sound describe my-songs first-song "ambient, bowed strings, slow"'],
+  'sound-train': ['sound get small --training', 'sound train my-songs --size small --steps 1000'],
+  sound: ['sound get small', 'sound make my-songs "slow bowed strings, dark" --compare'],
   projects: ['data questions raw/dc-crime-2025 dc-crime-2025-ask --rows 1000', 'train dc-crime-2025-ask-360m --data dc-crime-2025-ask', 'package dc-crime-2025-ask-360m'],
 }
 

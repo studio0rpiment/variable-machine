@@ -1332,6 +1332,17 @@ img.move-view__picture { transform: none; }
 .sound-try .sound-keep__way { grid-column: 1 / -1; justify-self: start; }
 .sound-try__prompt { grid-column: 1 / -1; }
 .sound-try input[type="range"] { width: 100%; }
+.sound-keep.is-column { display: grid; }
+.sound-own__name { max-width: 24rem; }
+.sound-songs { list-style: none; margin: 0; padding: 0; max-width: 48rem; border-top: 1px solid var(--muted); }
+.sound-songs li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.3rem 1rem; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid var(--muted); }
+.sound-words { display: grid; gap: 1rem; max-width: 48rem; }
+.sound-words form { display: grid; gap: 0.4rem; }
+.sound-words input { width: 100%; }
+.sound-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.sound-next.is-off { opacity: 0.4; }
+.sound-next:focus-within { outline: 1px solid var(--act); }
+.sound-table.is-own { min-width: 0; max-width: 48rem; }
 @media (max-width: 48rem) {
   .sound-compare { grid-template-columns: minmax(0, 1fr); }
 }

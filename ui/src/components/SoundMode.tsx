@@ -11,19 +11,21 @@ import { rich, say } from '../text/say'
 import CommandPreview from './CommandPreview'
 import { H, W } from './FlowMap'
 import Loading from './Loading'
+import { SetChoice, Songs, Train, Words } from './SoundOwn'
 import { useGlide } from './VoiceMode'
 import type { Project, Step } from './ProjectsPanel'
 
 /**
  * Project mode for the sound style: Stable Audio 3, a diffusion model that
- * makes sound, with adapters trained on one song. The page has the song first,
+ * makes sound, with adapters trained on recordings: the student's own, one song
+ * or many (SoundOwn.tsx), or the example, one song. For the example, the page has the song first,
  * then how each adapter was trained, then the same prompts side by side, a
  * clip each, and last a prompt of the student's own. The recordings, adapters
  * and examples are a set in workspace/sounds/, which comes as a zip: what was
  * made, how, and whose it is are read from its manifest, not written here.
  */
 
-type Size = 'small' | 'medium'
+export type Size = 'small' | 'medium'
 interface Clip {
   file: string
   col: string
@@ -40,7 +42,10 @@ export interface SoundSet {
   originals: { file: string; name: string; about: string; used: string }[]
   parts: { file: string; name: string }[]
   captions: string[]
-  models: { id: string; name: string; size: Size; trainedOn: string; about: string; clips?: number; steps?: number; minutes?: number; adapter?: string }[]
+  /** a set of the student's own, made by sound add, and its songs */
+  own?: boolean
+  songs?: { id: string; file: string; name: string; seconds: number; words: string }[]
+  models: { id: string; name: string; size: Size; trainedOn?: string; about?: string; clips?: number; steps?: number; minutes?: number; adapter?: string }[]
   groups: { id: string; name: string; question: string; prompt: string | null; settings: string; found?: string; clips: Clip[] }[]
 }
 export interface MadeSounds {
@@ -56,7 +61,13 @@ export interface SoundFacts {
   made?: MadeSounds
   /** the sizes of Stable Audio 3 on this Mac */
   sizes: Size[]
+  /** the sizes an adapter can be trained for here */
+  training: Size[]
   zip: string
+  /** the recordings to choose from, and the one chosen; own: it is the student's */
+  sets: { id: string; name: string }[]
+  chosen: string
+  own: boolean
 }
 
 type P = [number, number]
@@ -169,18 +180,26 @@ export default function SoundMode({ project, step, onStep, whole, onZoom }: { pr
 /** A step's own view, in place of a tab. */
 export function SoundView({ step, facts }: { step: Step; facts: SoundFacts }) {
   const { set } = facts
-  if (!set) return step.view === 'sound-originals' ? <p className="research-note sound-text">{rich('projects.sound.notHere', { zip: facts.zip })}</p> : null
-  if (step.view === 'sound-originals') return <Originals set={set} />
+  if (step.view === 'sound-originals' || step.view === 'sound-songs')
+    return (
+      <>
+        <SetChoice facts={facts} />
+        {step.view === 'sound-songs' ? <Songs key={facts.chosen} set={set} /> : set ? <Originals set={set} /> : <p className="research-note sound-text">{rich('projects.sound.notHere', { zip: facts.zip })}</p>}
+      </>
+    )
+  if (step.view === 'sound-words') return <Words set={set} />
+  if (step.view === 'sound-train') return <Train set={set} facts={facts} />
+  if (!set) return step.view === 'sound-prompt' ? <p className="research-note sound-text">{say('projects.sound.own.trainFirst')}</p> : null
   if (step.view === 'sound-training') return <Training set={set} />
   if (step.view === 'sound-compare') return <Compare set={set} />
   if (step.view === 'sound-prompt') return <Prompt set={set} facts={facts} />
   return null
 }
 
-const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––')
+export const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '–:––')
 
 /** One clip: its name is the button that plays it, and while it is the one chosen, a line for where it is. */
-function ClipButton({ path, group, label, name, heard }: { path: string; group: string; label: string; name?: string; heard: string }) {
+export function ClipButton({ path, group, label, name, heard }: { path: string; group: string; label: string; name?: string; heard: string }) {
   const now = useNowPlaying()
   const { keep } = useSoundChoices()
   const mine = now.src === path
@@ -469,11 +488,13 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
   const [failed, setFailed] = useState(false)
   const adapters = set.models.filter((m) => m.adapter)
   // the largest model that is on this Mac first; or else the small one, the smaller download
-  const model = adapters.find((m) => m.id === c.with) ?? adapters.findLast((m) => facts.sizes.includes(m.size)) ?? adapters.findLast((m) => m.size === 'small')
-  if (!model) return null
+  const model = adapters.find((m) => m.id === c.with) ?? adapters.findLast((m) => facts.sizes.includes(m.size)) ?? adapters.findLast((m) => m.size === 'small') ?? adapters.at(-1)
+  if (!model) return <p className="research-note sound-text">{say('projects.sound.own.trainFirst')}</p>
   const here = facts.sizes.includes(model.size)
   const seed = /^\d{1,9}$/.test(c.seed.trim()) ? c.seed.trim() : ''
-  const prompt = c.prompt.trim() || say('projects.sound.try.placeholder')
+  // until something is written: the first described song's words, or for the example, a prompt that suits it
+  const example = (set.own && set.songs?.find((s) => s.words)?.words) || say('projects.sound.try.placeholder')
+  const prompt = c.prompt.trim() || example
   const seconds = Math.min(c.seconds, LONGEST[model.size])
   const others = adapters.filter((m) => m.size === model.size && m.id !== model.id)
   const mix = others.find((m) => m.id === c.mix)
@@ -524,7 +545,7 @@ function Prompt({ set, facts }: { set: SoundSet; facts: SoundFacts }) {
       >
         <label className="field sound-try__prompt">
           <span className="label label--muted">{say('projects.sound.try.prompt')}</span>
-          <input type="text" value={c.prompt} maxLength={400} placeholder={say('projects.sound.try.placeholder')} onChange={(e) => chooseSound('prompt', e.target.value)} />
+          <input type="text" value={c.prompt} maxLength={400} placeholder={example} onChange={(e) => chooseSound('prompt', e.target.value)} />
         </label>
         <label className="field sound-try__prompt">
           <span className="label label--muted">{say('projects.sound.try.with')}</span>

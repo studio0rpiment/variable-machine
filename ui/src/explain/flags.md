@@ -112,17 +112,17 @@ A model you use as it is: its makers trained it, on their own photos or recordin
 ### Recordings
 `map.recordings`
 
-A song and its stems (its parts, recorded one by one: drums, voice, bass). They are the training material of the sound style project. Only use recordings whose rights you hold.
+Your own recordings, one song or many: the training material of the sound style project. Trained on several, an adapter learns what they have in common. Only use recordings whose rights you hold.
 
 ### Clips, words
 `map.soundClips`
 
-The recordings cut into 30-second clips, each with a description of what is heard in it (a caption). The model learns to connect the words to the sound. The sound style project shows them; the app doesn't cut your own recordings yet.
+The recordings cut into 30-second clips, each with a description of what is heard in it (a caption). The model learns to connect the words to the sound. You describe each song; the cutting is done for you when you train.
 
 ### Train a sound adapter
 `map.soundTrain`
 
-Fine-tuning, not training from nothing: Stable Audio 3, a diffusion model Stability AI trained, stays as it is, and a small file is trained on the clips to change what it makes (a LoRA adapter). The sound style project comes with its adapters already trained, on the song, on its stems and on both, so you can hear the difference.
+Fine-tuning, not training from nothing: Stable Audio 3, a diffusion model Stability AI trained, stays as it is, and a small file is trained on the clips to change what it makes (a LoRA adapter). All the songs you choose go into one adapter. It takes about 10 to 20 minutes with the small model.
 
 ### New sound
 `map.sound`

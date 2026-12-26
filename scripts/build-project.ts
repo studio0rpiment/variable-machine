@@ -91,13 +91,13 @@ const PROJECTS: Record<string, Project> = {
     // sound.py drives Stability AI's own code, which `sound get` downloads with the model
     python: ['sound.py'],
     imageTools: false,
-    about: 'makes new sounds from your words with Stable Audio 3, a diffusion model by Stability AI, and adapters trained on one song: you hear the recordings, see how each adapter was trained, compare the results clip by clip, then write your own prompt, with a slider for every setting',
+    about: 'trains an adapter for Stable Audio 3, a diffusion model by Stability AI, on your own songs, one or many, then makes new sounds from your words, with a slider for every setting',
     note: `## What it needs
 
-- **A set:** the song, its adapters and the examples, in one zip (\`sounds-aveu.zip\`). It belongs to its musicians and isn't in this download. Put it in \`workspace/shared\`; the page's first step unzips it. Without it, the page can't make sounds.
-- **The model:** the page downloads Stable Audio 3 when you ask it to: 1.9 GB for the small model, 6.9 GB for the medium. By downloading it you accept the [Stability AI Community License](https://stability.ai/community-license), and the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) for its text encoder. Powered by Stability AI.
+- **Recordings:** one song or many, that you made or have permission to train on (.wav, .aiff, .flac, .mp3 or .m4a). The app copies them and only reads the originals.
+- **The model:** the page downloads Stable Audio 3 when you ask it to: 2.8 GB for the small model, 9.8 GB for the medium, with the base model that training needs. By downloading it you accept the [Stability AI Community License](https://stability.ai/community-license), and the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) for its text encoder. Powered by Stability AI.
 
-It doesn't train on your own recordings yet: the adapters come with the set, already trained.
+The page can also show a finished example, trained on one song. It belongs to its musicians and isn't in this download.
 `,
   },
 }

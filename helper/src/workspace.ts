@@ -20,6 +20,7 @@ import { asWorkspacePath } from './modelsFolder.ts'
  *   POST /api/workspace/output?path=outputs/s/x.png → a picture a page run made (look …); the run records it
  *   POST /api/workspace/upload?name=x.wav&audio=s → a recording from the page into workspace/audio/<set>/ (the set's manifest lists it)
  *   POST /api/workspace/gesture?name=s&label=l → recorded gesture examples (points, not pictures) into workspace/gestures/<set>/
+ *   POST /api/workspace/upload?name=x.wav&recording=1 → a recording from this Mac into workspace/uploads/recordings (for sound add)
  * Every other write is a command, so it shows in the terminal; an upload is
  * announced there too, and unpacking it is the `unzip` command.
  */
@@ -68,9 +69,9 @@ const SET = /^[a-z0-9][a-z0-9._-]{0,63}$/
 const PHOTO = /^[\w.-]+\.(jpe?g|png|webp)$/i
 
 /** Write the request body to dest, through a .part file, up to MAX_UPLOAD. False if it was too big. */
-async function receive(req: http.IncomingMessage, res: http.ServerResponse, dest: string): Promise<boolean> {
-  if (Number(req.headers['content-length'] ?? 0) > MAX_UPLOAD) {
-    json(res, 413, { error: `larger than ${MAX_UPLOAD / 1024 / 1024}MB` })
+async function receive(req: http.IncomingMessage, res: http.ServerResponse, dest: string, max = MAX_UPLOAD): Promise<boolean> {
+  if (Number(req.headers['content-length'] ?? 0) > max) {
+    json(res, 413, { error: `larger than ${max / 1024 / 1024}MB` })
     return false
   }
   const ok = await new Promise<boolean>((resolve, reject) => {
@@ -79,7 +80,7 @@ async function receive(req: http.IncomingMessage, res: http.ServerResponse, dest
     req.on('data', (chunk: Buffer) => {
       size += chunk.length
       // no content-length, or a wrong one: stop at the limit all the same
-      if (size > MAX_UPLOAD) {
+      if (size > max) {
         req.unpipe(out)
         out.destroy()
         req.destroy()
@@ -156,6 +157,17 @@ async function uploadAudio(req: http.IncomingMessage, res: http.ServerResponse, 
   json(res, 200, { path: `audio/${set}/${name}` })
 }
 
+/** A song for a sound set: uncompressed ones are large. Replacing is fine: sound add takes each away once it has its copy. */
+const MAX_RECORDING = 1024 * 1024 * 1024
+async function uploadRecording(req: http.IncomingMessage, res: http.ServerResponse, name: string) {
+  if (!/^[\w-][\w.-]*\.(wav|aiff?|flac|mp3|m4a)$/i.test(name)) return json(res, 400, { error: 'a .wav, .aiff, .flac, .mp3 or .m4a' })
+  const folder = path.join(WORKSPACE, 'uploads', 'recordings')
+  await fs.mkdir(folder, { recursive: true })
+  if (!(await receive(req, res, path.join(folder, name), MAX_RECORDING))) return
+  print(`▸ received workspace/uploads/recordings/${name} (from the browser)`)
+  json(res, 200, { path: `uploads/recordings/${name}` })
+}
+
 async function upload(req: http.IncomingMessage, res: http.ServerResponse, name: string | null, set: string | null, license: string | null, audio?: string | null) {
   if (req.method === 'POST' && name && audio) return uploadAudio(req, res, name, audio, license?.trim() || 'your own voice')
   if (req.method === 'POST' && name && set && PHOTO.test(name)) {
@@ -182,6 +194,7 @@ export async function serveWorkspaceApi(req: http.IncomingMessage, res: http.Ser
   const url = new URL(req.url ?? '/', 'http://x')
   const what = url.pathname.replace('/api/workspace/', '')
   const fail = (err: Error) => json(res, 500, { error: err.message })
+  if (what === 'upload' && req.method === 'POST' && url.searchParams.get('recording')) return uploadRecording(req, res, url.searchParams.get('name') ?? '').catch(fail)
   if (what === 'upload') return upload(req, res, url.searchParams.get('name'), url.searchParams.get('set'), url.searchParams.get('license'), url.searchParams.get('audio')).catch(fail)
   if (what === 'gesture') return receiveExamples(req, res, url.searchParams.get('name'), url.searchParams.get('label')).catch(fail)
   if (what === 'output') return uploadOutput(req, res, url.searchParams.get('path')).catch(fail)

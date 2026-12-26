@@ -6,6 +6,13 @@ import { useSyncExternalStore } from 'react'
  * sounds themselves are in the workspace.
  */
 export interface SoundChoices {
+  /** the recordings the page is about: a set in workspace/sounds, or `new`; empty: the example if it is here, or else your own */
+  in: string
+  /** songs of your own set left out of the next training, by id */
+  songs: string[]
+  /** the model to train on, and for how many steps */
+  size: 'small' | 'medium'
+  trainSteps: number
   /** the comparison open, by id; empty: the first */
   group: string
   /** a clip chosen while another plays carries on from the same moment */
@@ -42,7 +49,7 @@ export interface SoundChoices {
 const KEY = 'variable-machine.sound'
 /** Every setting past the first few, as the model has it when nothing is changed. */
 export const PLAIN = { steps: 8, guidance: 1, projection: 1, noise: 1, without: '', stepsFrom: 1, stepsTo: 0, mix: '', mixStrength: 0.5, source: '', sourceAt: 0, part: false, partFrom: 5, partTo: 10 }
-const DEFAULTS: SoundChoices = { group: '', keep: true, prompt: '', with: '', strength: 0.5, seed: '', seconds: 30, compare: true, heard: [], ...PLAIN }
+const DEFAULTS: SoundChoices = { in: '', songs: [], size: 'small', trainSteps: 1000, group: '', keep: true, prompt: '', with: '', strength: 0.5, seed: '', seconds: 30, compare: true, heard: [], ...PLAIN }
 
 let choices: SoundChoices = DEFAULTS
 try {

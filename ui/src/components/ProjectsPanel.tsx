@@ -70,7 +70,7 @@ export interface Step {
   /** pictures it made, shown on the step: workspace paths */
   show?: { path: string; label: string }[]
   /** project mode: a view of its own under the step, in place of a tab (the dream reading's deck, guide texts, combinations, room) */
-  view?: 'dream-cards' | 'dream-deck' | 'dream-texts' | 'dream-combination' | 'dream-room' | 'dream-drawings' | 'mawazo-widget' | 'mawazo-handin' | 'sound-originals' | 'sound-training' | 'sound-compare' | 'sound-prompt'
+  view?: 'dream-cards' | 'dream-deck' | 'dream-texts' | 'dream-combination' | 'dream-room' | 'dream-drawings' | 'mawazo-widget' | 'mawazo-handin' | 'sound-originals' | 'sound-songs' | 'sound-words' | 'sound-train' | 'sound-training' | 'sound-compare' | 'sound-prompt'
 }
 
 /** What the gesture controller's schematic shows beside its steps: the set, and the decisions as the workspace has them. */
@@ -273,6 +273,8 @@ interface Have {
   sounds: (SoundSet | MadeSounds)[]
   /** the sizes of Stable Audio 3 that are here */
   soundSizes: SoundFacts['sizes']
+  /** the ones adapters can be trained for: their base model is here too */
+  soundTraining: SoundFacts['sizes']
   /** the last choice and response of each dream installation */
   dreamState: Record<string, { chosen: boolean; response: string | null }>
   /** each image set's number of pictures */
@@ -301,7 +303,7 @@ async function readHave(): Promise<Omit<Have, 'extras' | 'bases'>> {
     listDir('modelfiles'),
     readManifests<{ name: string }>('packages'),
     // a tool model is here once its manifest is: model get writes it after the last file
-    readManifests<{ name: string; sizes?: SoundFacts['sizes'] }>('tools'),
+    readManifests<{ name: string; sizes?: SoundFacts['sizes']; training?: SoundFacts['sizes'] }>('tools'),
     listDir('images'),
     readManifests<Output>('outputs'),
     readManifests<Gesture>('gestures'),
@@ -367,6 +369,7 @@ async function readHave(): Promise<Omit<Have, 'extras' | 'bases'>> {
     dreams,
     sounds,
     soundSizes: tools.find((t) => t.folder === 'stable-audio')?.sizes ?? [],
+    soundTraining: tools.find((t) => t.folder === 'stable-audio')?.training ?? [],
     dreamState,
     setSizes,
     exampleGestures,
@@ -1358,24 +1361,44 @@ function endometriosisRoute(h: Have, c: ResearchChoices): ResearchFacts {
   return { ...across, steps: [...intro, ...across.steps] }
 }
 
-/** The set the sound style card shows: one song, its adapters and every example made with them. */
-const SONG = 'aveu'
+/** The example the sound style card comes with, as a zip: one song, its adapters and every example made with them. */
+const EXAMPLE = 'aveu'
 
-/** The sound style's route: listen to the recordings, see how the adapters were trained, compare, then a prompt of your own. */
+/**
+ * The sound style's route. With your own recordings: bring in the songs, say what each is, train an
+ * adapter, then a prompt of your own. With the example: listen, see how its adapters were trained, compare, then the prompt.
+ */
 function soundRoute(h: Have, c: SoundChoices): SoundFacts {
-  const set = h.sounds.find((s): s is SoundSet => s.kind === 'sounds' && s.folder === SONG)
-  const made = h.sounds.find((s): s is MadeSounds => s.kind === 'sounds-made' && s.folder === `${SONG}-made`)
-  const zip = `sounds-${SONG}.zip`
+  const all = h.sounds.filter((s): s is SoundSet => s.kind === 'sounds')
+  const own = all.filter((s) => s.own)
+  const here = all.some((s) => s.folder === EXAMPLE)
+  const known = c.in === 'new' || c.in === EXAMPLE || own.some((s) => s.folder === c.in)
+  const chosen = known ? c.in : here ? EXAMPLE : (own[0]?.folder ?? 'new')
+  const set = all.find((s) => s.folder === chosen)
+  const made = h.sounds.find((s): s is MadeSounds => s.kind === 'sounds-made' && s.folder === `${chosen}-made`)
+  const zip = `sounds-${EXAMPLE}.zip`
   const heard = (what: string) => !!set && c.heard.includes(what)
-  const steps: Step[] = [
-    set
-      ? { name: say('projects.sound.listen'), tab: 'share', node: 'recordings', commands: [], done: heard('originals'), view: 'sound-originals' }
-      : { name: say('projects.sound.bring'), tab: 'share', node: 'recordings', commands: [joinWords(['unzip', zip])], done: false, view: 'sound-originals' },
-    { name: say('projects.sound.training'), tab: 'share', node: 'adapter', commands: [], done: heard('parts'), view: 'sound-training' },
-    { name: say('projects.sound.compare'), tab: 'share', node: 'compare', commands: [], done: heard('compare'), view: 'sound-compare' },
-    { name: say('projects.sound.prompt'), tab: 'share', node: 'prompt', commands: [], done: !!made?.items.length, result: made?.items.length ? say('projects.sound.promptMade', { n: made.items.length }) : undefined, view: 'sound-prompt' },
-  ]
-  return { steps, set, made, sizes: h.soundSizes, zip }
+  const prompt: Step = { name: say('projects.sound.prompt'), tab: 'share', node: 'prompt', commands: [], done: !!made?.items.length, result: made?.items.length ? say('projects.sound.promptMade', { n: made.items.length }) : undefined, view: 'sound-prompt' }
+  const songs = set?.songs ?? []
+  const adapters = set?.models.filter((m) => m.adapter).length ?? 0
+  const steps: Step[] =
+    chosen !== EXAMPLE
+      ? [
+          { name: say('projects.sound.own.stepSongs'), tab: 'share', node: 'recordings', commands: [], done: songs.length > 0, result: songs.length ? say('projects.sound.own.songsHere', { n: songs.length }) : undefined, view: 'sound-songs' },
+          { name: say('projects.sound.own.stepWords'), tab: 'share', node: 'clips', commands: [], done: songs.length > 0 && songs.every((s) => s.words), view: 'sound-words' },
+          { name: say('projects.sound.own.stepTrain'), tab: 'share', node: 'adapter', commands: [], done: adapters > 0, result: adapters ? say('projects.sound.own.adaptersHere', { n: adapters }) : undefined, view: 'sound-train' },
+          prompt,
+        ]
+      : [
+          set
+            ? { name: say('projects.sound.listen'), tab: 'share', node: 'recordings', commands: [], done: heard('originals'), view: 'sound-originals' }
+            : { name: say('projects.sound.bring'), tab: 'share', node: 'recordings', commands: [joinWords(['unzip', zip])], done: false, view: 'sound-originals' },
+          { name: say('projects.sound.training'), tab: 'share', node: 'adapter', commands: [], done: heard('parts'), view: 'sound-training' },
+          { name: say('projects.sound.compare'), tab: 'share', node: 'compare', commands: [], done: heard('compare'), view: 'sound-compare' },
+          prompt,
+        ]
+  const sets = [{ id: EXAMPLE, name: say('projects.sound.own.example') }, ...own.map((s) => ({ id: s.folder, name: s.title })), { id: 'new', name: say('projects.sound.own.new') }]
+  return { steps, set, made, sizes: h.soundSizes, training: h.soundTraining, zip, sets, chosen, own: chosen !== EXAMPLE }
 }
 
 function projects(h: Have, choice: GestureChoices, voice: VoiceChoices, research: ResearchChoices, latentC: LatentChoices, dream: DreamChoices, mawazo: MawazoChoices, endo: ResearchChoices, soundC: SoundChoices): Project[] {

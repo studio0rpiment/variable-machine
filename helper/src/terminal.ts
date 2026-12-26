@@ -75,7 +75,10 @@ const HELP = `commands
                                                    voices: soprano robot baritone (Soprano), aiden ryan serena vivian (Qwen3-TTS)
   listen audio/<set>/<file>.wav [--language English]   a speech model writes down what it hears
 
-  sound get <small|medium>                        Stable Audio 3, by Stability AI (1.9 or 6.9 GB): makes sound from words
+  sound add <set> <file or folder> …              your own recordings, one song or many, copied into workspace/sounds/<set>/
+  sound describe <set> <song> "<words>"           what a song is, in words; sound remove <set> <song> takes one out
+  sound train <set> [--size small|medium] [--songs a,b] [--steps 1000]   one adapter for Stable Audio 3, trained on all the set's songs, or those named
+  sound get <small|medium> [--training]           Stable Audio 3, by Stability AI (1.9 or 6.9 GB; 0.9 or 2.9 GB more to train): makes sound from words
   sound folder <path>                             use a copy of Stable Audio 3 that is already on this Mac
   sound make <set> "<prompt>" [--with <adapter>] [--strength 0.5] [--seed n] [--seconds 30] [--compare]   a sound from your own words: workspace/sounds/<set>-made/ (sound make alone lists every option)
 

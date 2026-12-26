@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import { ROOT, WORKSPACE } from './config.ts'
 import { broadcast, print } from './hub.ts'
@@ -11,13 +12,18 @@ import { probeNetwork, status } from './status.ts'
 /**
  * `sound`: Stable Audio 3 with adapters trained on a set of recordings (the
  * Sound Style card).
- *   sound get <small|medium>     Stability AI's code (pinned) and the model's files, into workspace/tools/stable-audio/ and workspace/hf
+ *   sound add <set> <file|folder> …            your own recordings, one song or many, into a set
+ *   sound describe <set> <song> "<words>"      what a song is, in words: what the adapter will answer to
+ *   sound remove <set> <song>                  a song out of the set, to the Trash
+ *   sound train <set> [--size small]           one adapter, trained on all the set's songs (or --songs a,b)
+ *   sound get <small|medium> [--training]      Stability AI's code (pinned) and the model's files, into workspace/tools/stable-audio/ and workspace/hf
  *   sound folder <path>          use a copy of Stability's code that is already on this Mac
  *   sound make <set> "<prompt>"  a sound from your own words; with an adapter of the set, and without it for comparison
  *
  * A set (workspace/sounds/<set>/) holds recordings, adapters and examples, with
  * a manifest that says whose they are. It comes as a zip (unzip), never with
- * the repository. What `make` makes goes in workspace/sounds/<set>-made/.
+ * the repository; a set of your own is made by `add`. What `make` makes goes in
+ * workspace/sounds/<set>-made/.
  */
 
 const COMMIT = '4007b6f2987bcb760626c2b4ae3e3541753984e9'
@@ -28,11 +34,15 @@ const SIZES = ['small', 'medium'] as const
 type Size = (typeof SIZES)[number]
 /** What `get` downloads, in GB: the finished model, both halves of its audio compressor and the text encoder. */
 const GB: Record<Size, number> = { small: 1.9, medium: 6.9 }
+/** The base model, which adapters are trained on, in GB. */
+const BASE_GB: Record<Size, number> = { small: 0.9, medium: 2.9 }
 
 interface Info {
   /** the folder with Stability's MLX code (optimized/mlx) */
   code: string
   sizes: Size[]
+  /** the sizes whose base model is here too, so adapters can be trained */
+  training?: Size[]
 }
 interface Model {
   id: string
@@ -40,6 +50,19 @@ interface Model {
   size: Size
   word?: string
   adapter?: string
+  trainedOn?: string
+  about?: string
+  clips?: number
+  steps?: number
+  minutes?: number
+}
+/** A song in a set of your own: the copy, and the words for what it is. */
+interface Song {
+  id: string
+  file: string
+  name: string
+  seconds: number
+  words: string
 }
 interface SoundSet {
   name: string
@@ -47,6 +70,9 @@ interface SoundSet {
   license: string
   credit?: string
   models: Model[]
+  /** your own set: made here by sound add */
+  own?: boolean
+  songs?: Song[]
 }
 interface Made {
   file: string
@@ -73,9 +99,10 @@ const json = async <T>(file: string): Promise<T | null> => {
   }
 }
 
-async function saveInfo(code: string, sizes: Size[]) {
+async function saveInfo(code: string) {
+  const sizes = present(code)
   await fs.mkdir(HOME, { recursive: true })
-  const m = { name: 'stable-audio', kind: 'tool', created: new Date().toISOString(), license: 'Stability AI Community License; Gemma Terms of Use (text encoder); code MIT', inputs: [`https://github.com/Stability-AI/stable-audio-3 @ ${COMMIT}`], command: ['sound', 'get', ...sizes], code, sizes }
+  const m = { name: 'stable-audio', kind: 'tool', created: new Date().toISOString(), license: 'Stability AI Community License; Gemma Terms of Use (text encoder); code MIT', inputs: [`https://github.com/Stability-AI/stable-audio-3 @ ${COMMIT}`], command: ['sound', 'get', ...sizes], code, sizes, training: trainable(code) }
   await fs.writeFile(INFO, JSON.stringify(m, null, 2) + '\n')
   broadcast({ type: 'workspace.changed', path: 'tools/stable-audio/manifest.json', kind: 'change' })
 }
@@ -93,13 +120,18 @@ const ENV = { HF_HOME: path.join(WORKSPACE, 'hf'), PYTHONDONTWRITEBYTECODE: '1' 
 const present = (code: string) =>
   SIZES.filter((s) => (s === 'small' ? ['dit_sm-music_f16', 'same_s_decoder_f32', 'same_s_encoder_f32'] : ['dit_medium_f16', 'same_l_decoder_f32', 'same_l_encoder_f32']).concat('t5gemma_f16').every((f) => existsSync(path.join(code, 'models', 'mlx', `${f}.npz`))))
 
-async function get(size: string): Promise<boolean> {
-  if (!SIZES.includes(size as Size)) return print('usage: sound get <small|medium>'), false
+/** The sizes an adapter can be trained for here: the base model as well as the rest. */
+const trainable = (code: string) => present(code).filter((s) => existsSync(path.join(code, 'models', 'mlx', `dit_${s === 'small' ? 'sm-music' : 'medium'}-base_f16.npz`)))
+
+async function get(size: string, training: boolean): Promise<boolean> {
+  if (!SIZES.includes(size as Size)) return print('usage: sound get <small|medium> [--training]'), false
   const had = await json<Info>(INFO)
   let code = had?.code && existsSync(path.join(had.code, 'scripts', 'sa3_mlx.py')) ? had.code : null
-  if (code && present(code).includes(size as Size)) return await saveInfo(code, present(code)), print(`Stable Audio 3 ${size} is here already`), true
+  const has = !!code && present(code).includes(size as Size)
+  if (code && (training ? trainable(code) : present(code)).includes(size as Size)) return await saveInfo(code), print(`Stable Audio 3 ${size} is here already`), true
   if (status.online === false) return print('offline: this needs the internet; connect and run it again'), false
-  print(`Stable Audio 3 ${size}, by Stability AI: about ${GB[size as Size]} GB from Hugging Face (stabilityai/stable-audio-3-optimized)`)
+  const gb = (has ? 0 : GB[size as Size]) + (training ? BASE_GB[size as Size] : 0)
+  print(`Stable Audio 3 ${size}${training ? ', with its base model for training' : ''}, by Stability AI: about ${gb.toFixed(1)} GB from Hugging Face (stabilityai/stable-audio-3-optimized)`)
   print('  Stability AI Community License: https://stability.ai/community-license · Gemma Terms of Use: https://ai.google.dev/gemma/terms')
   if (!code) {
     const src = path.join(HOME, 'code')
@@ -111,8 +143,8 @@ async function get(size: string): Promise<boolean> {
     code = path.join(src, 'optimized', 'mlx')
   }
   const [cmd, ...rest] = python(code)
-  const ok = await spawnStreamed(cmd, [...rest, SCRIPT, 'get', '--code', code, '--size', size], ENV)
-  await saveInfo(code, present(code))
+  const ok = await spawnStreamed(cmd, [...rest, SCRIPT, 'get', '--code', code, '--size', size, ...(training ? ['--training'] : [])], ENV)
+  await saveInfo(code)
   await probeNetwork()
   print(ok ? `Stable Audio 3 ${size}: here` : 'the download stopped; run it again to finish')
   return ok
@@ -122,9 +154,176 @@ async function folder(given: string): Promise<boolean> {
   const at = path.resolve(given.replace(/^~(?=\/)/, process.env.HOME ?? '~'))
   const code = [at, path.join(at, 'optimized', 'mlx'), path.join(at, 'trainer', 'optimized', 'mlx')].find((p) => existsSync(path.join(p, 'scripts', 'sa3_mlx.py')))
   if (!code) return print(`no Stable Audio 3 code in ${given} (looked for optimized/mlx/scripts/sa3_mlx.py)`), false
-  await saveInfo(code, present(code))
+  await saveInfo(code)
   print(`using Stable Audio 3 in ${code}: ${present(code).join(' and ') || 'no model files yet; sound get small'}`)
   return true
+}
+
+/** Recordings macOS can read (afconvert). */
+const AUDIO = /\.(wav|aiff?|flac|mp3|m4a|caf)$/i
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/
+const slug = (s: string) => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'song'
+const setDir = (name: string) => path.join(WORKSPACE, 'sounds', name)
+const readSet = (name: string) => json<SoundSet & Record<string, unknown>>(path.join(setDir(name), 'manifest.json'))
+
+async function writeSet(name: string, m: SoundSet & Record<string, unknown>) {
+  // the page plays a set's originals: here, its songs
+  m.originals = (m.songs ?? []).map((s) => ({ file: s.file, name: s.name, about: s.words, used: '' }))
+  m.inputs = (m.songs ?? []).map((s) => s.name)
+  await fs.mkdir(setDir(name), { recursive: true })
+  await fs.writeFile(path.join(setDir(name), 'manifest.json'), JSON.stringify(m, null, 2) + '\n')
+  broadcast({ type: 'workspace.changed', path: `sounds/${name}/manifest.json`, kind: 'change' })
+}
+
+/** A set of your own, or why not. */
+async function ownSet(name: string) {
+  const m = await readSet(name)
+  if (!m) return print(`no workspace/sounds/${name}; make it with: sound add ${name} <file or folder>`), null
+  if (!m.own) return print(`${name} came as it is and can't be changed; make a set of your own: sound add <new name> <file or folder>`), null
+  return m
+}
+
+/** The recordings a path leads to: a file, or every one in a folder. In the workspace, or anywhere on this Mac by its whole path. */
+async function recordings(given: string): Promise<string[]> {
+  const at = path.resolve(WORKSPACE, given.replace(/^~(?=\/)/, os.homedir()).replace(/^workspace\//, ''))
+  const st = await fs.stat(at).catch(() => null)
+  if (!st) return print(`nothing at ${given}`), []
+  if (!st.isDirectory()) return AUDIO.test(at) ? [at] : (print(`${path.basename(at)} isn't a recording this can read (wav, aiff, flac, mp3, m4a)`), [])
+  return (await fs.readdir(at)).filter((f) => AUDIO.test(f) && !f.startsWith('.')).sort().map((f) => path.join(at, f))
+}
+
+async function add(name: string, given: string[]): Promise<boolean> {
+  if (!ID.test(name ?? '') || name.endsWith('-made') || !given.length) return print('usage: sound add <set> <file or folder> …   (a set name is lowercase letters, digits and -)'), false
+  const had = await readSet(name)
+  if (had && !had.own) return !!(await ownSet(name))
+  const files = (await Promise.all(given.map(recordings))).flat()
+  if (!files.length) return print('no recordings there'), false
+  const m = had ?? { name, kind: 'sounds', created: new Date().toISOString(), title: name, credit: '', license: 'your own recordings', own: true, command: ['sound', 'add', name], parts: [], captions: [], groups: [], models: SIZES.map((s) => ({ id: s, name: `${s}, no adapter`, size: s })), songs: [] as Song[] }
+  const songs = (m.songs ??= [])
+  await fs.mkdir(path.join(setDir(name), 'songs'), { recursive: true })
+  let added = 0
+  for (const f of files) {
+    const title = path.basename(f).replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'song'
+    let id = slug(title)
+    for (let n = 2; songs.some((s) => s.id === id); n++) id = `${slug(title)}-${n}`
+    const file = `songs/${id}.flac`
+    const out = path.join(setDir(name), file)
+    // a copy at the rate the model works at; the recording itself is only read
+    if (!(await spawnStreamed('afconvert', ['-f', 'flac', '-d', 'flac@44100', '-c', '2', f, out]))) {
+      print(`  couldn't read ${path.basename(f)}; left out`)
+      await fs.rm(out, { force: true })
+      continue
+    }
+    const seconds = await duration(out)
+    songs.push({ id, file, name: title, seconds, words: '' })
+    added++
+    print(`  ${title}: ${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`)
+    // the page's upload was only a way in: the set has its copy now
+    if (path.dirname(f) === path.join(WORKSPACE, 'uploads', 'recordings')) await fs.rm(f)
+    await writeSet(name, m)
+  }
+  print(added ? `  ◂ workspace/sounds/${name}: ${songs.length} ${songs.length === 1 ? 'song' : 'songs'}` : 'nothing was added')
+  return added > 0
+}
+
+/** A FLAC file's length: its first block says how many samples it has, and how many a second. */
+async function duration(file: string): Promise<number> {
+  const h = await fs.open(file)
+  const b = Buffer.alloc(26)
+  await h.read(b, 0, 26, 0).finally(() => h.close())
+  const rate = (b[18] << 12) | (b[19] << 4) | (b[20] >> 4)
+  return rate ? ((b[21] & 15) * 2 ** 32 + b.readUInt32BE(22)) / rate : 0
+}
+
+async function describe(args: string[]): Promise<boolean> {
+  const [name, id, words] = args
+  if (args.length !== 3 || !ID.test(name) || words.length > 300) return print('usage: sound describe <set> <song> "<what it is: style, instruments, voice, tempo, mood>"'), false
+  const m = await ownSet(name)
+  const song = m?.songs?.find((s) => s.id === id)
+  if (!m) return false
+  if (!song) return print(`no song ${id} in ${name}: ${(m.songs ?? []).map((s) => s.id).join(', ')}`), false
+  song.words = words.replace(/\s+/g, ' ').trim()
+  await writeSet(name, m)
+  print(`  ${song.name}: ${song.words}`)
+  return true
+}
+
+async function remove(args: string[]): Promise<boolean> {
+  const [name, id] = args
+  if (args.length !== 2 || !ID.test(name)) return print('usage: sound remove <set> <song>'), false
+  const m = await ownSet(name)
+  const song = m?.songs?.find((s) => s.id === id)
+  if (!m) return false
+  if (!song) return print(`no song ${id} in ${name}`), false
+  const to = path.join(os.homedir(), '.Trash', `${id} (variable machine ${name}, ${new Date().toISOString().slice(0, 19).replace('T', ' ')}).flac`)
+  try {
+    await fs.rename(path.join(setDir(name), song.file), to)
+  } catch {
+    // on another disk a move is a copy and a real delete: don't
+    return print(`couldn't move ${song.file} to the Trash; nothing was removed`), false
+  }
+  m.songs = m.songs!.filter((s) => s !== song)
+  await writeSet(name, m)
+  print(`  ◂ ${song.name} → Trash. Adapters already trained on it stay as they are.`)
+  return true
+}
+
+async function train(args: string[]): Promise<boolean> {
+  const usage = 'usage: sound train <set> [--size small|medium] [--songs a,b,c] [--steps 1000]'
+  const [name, ...rest] = args
+  const o: Record<string, string> = {}
+  for (let i = 0; i < rest.length; i += 2) {
+    if (!['--size', '--songs', '--steps'].includes(rest[i]) || !rest[i + 1]) return print(usage), false
+    o[rest[i].slice(2)] = rest[i + 1]
+  }
+  const size = (o.size ?? 'small') as Size
+  const steps = Number(o.steps ?? 1000)
+  if (!ID.test(name ?? '') || !SIZES.includes(size) || !Number.isInteger(steps) || steps < 10 || steps > 10000) return print(usage), false
+  const m = await ownSet(name)
+  if (!m) return false
+  const all = m.songs ?? []
+  const wanted = o.songs?.split(',')
+  const missing = wanted?.filter((id) => !all.some((s) => s.id === id)) ?? []
+  if (missing.length) return print(`no ${missing.join(', ')} in ${name}: ${all.map((s) => s.id).join(', ')}`), false
+  const songs = wanted ? all.filter((s) => wanted.includes(s.id)) : all
+  if (!songs.length) return print(`${name} has no songs yet: sound add ${name} <file or folder>`), false
+  const info = await json<Info>(INFO)
+  if (!info || !existsSync(info.code) || !trainable(info.code).includes(size)) return print(`training needs the ${size} base model: sound get ${size} --training`), false
+
+  // the word every caption begins with; making a sound puts it before your prompt
+  const word = `${name.replace(/[^a-z0-9]/g, '')}kp`
+  let n = 1
+  while (m.models.some((x) => x.id === `${size}-${n}`) || existsSync(path.join(setDir(name), 'adapters', `${size}-${n}.safetensors`))) n++
+  const id = `${size}-${n}`
+  const adapter = `adapters/${id}.safetensors`
+  // the clips and their compressed form, only for this training: cleared before it and after it
+  const work = path.join(setDir(name), '.training')
+  await fs.rm(work, { recursive: true, force: true })
+  const job = { songs: songs.map((s) => ({ file: path.join(setDir(name), s.file), words: s.words || s.name })), word: `${word}, ${name}`, steps, work, out: path.join(setDir(name), adapter) }
+  const [cmd, ...py] = python(info.code)
+  try {
+    return await runRecipe({
+      recipe: 'sound train',
+      params: { set: name, size, songs: songs.map((s) => s.id), steps },
+      outputs: [`workspace/sounds/${name}/${adapter}`],
+      steps: [
+        { kind: 'spawn', argv: [cmd, ...py, SCRIPT, 'train', '--code', info.code, '--size', size, '--jobs', JSON.stringify(job)], env: ENV },
+        {
+          kind: 'do',
+          display: `write workspace/sounds/${name}/manifest.json`,
+          run: async () => {
+            const result = await json<{ clips: number; steps: number; minutes: number }>(path.join(work, 'result.json'))
+            if (!result) throw new Error('the training left no result')
+            const now = (await readSet(name)) ?? m
+            now.models.push({ id, name: `${size} ${n}, ${songs.length === 1 ? songs[0].name : `${songs.length} songs`}`, size, trainedOn: songs.map((s) => s.name).join(', '), about: '', ...result, word, adapter })
+            await writeSet(name, now)
+          },
+        },
+      ],
+    })
+  } finally {
+    await fs.rm(work, { recursive: true, force: true })
+  }
 }
 
 /** The longest sound each size was made for, in seconds. */
@@ -172,7 +371,7 @@ async function make(args: string[]): Promise<boolean> {
   const dir = path.join(WORKSPACE, 'sounds', name)
   const set = await json<SoundSet>(path.join(dir, 'manifest.json'))
   if (!set?.models) return no(`no workspace/sounds/${name}; put sounds-${name}.zip in workspace/shared, then: unzip sounds-${name}.zip`)
-  const model = o.with ? set.models.find((m) => m.id === o.with) : set.models.find((m) => m.adapter)
+  const model = o.with ? set.models.find((m) => m.id === o.with) : (set.own ? set.models.findLast((m) => m.adapter) : undefined) ?? set.models.find((m) => m.adapter) // your own set: the newest adapter
   if (!model || !(model.adapter || !model.word)) return no(`--with: one of ${set.models.filter((m) => m.adapter || !m.word).map((m) => m.id).join(', ')}`)
   const mix = o.mix ? set.models.find((m) => m.id === o.mix && m.adapter) : undefined
   if (o.mix && (!mix || !model.adapter || mix === model || mix.size !== model.size)) return no('--mix is a second adapter, for the same size of model as the first')
@@ -239,9 +438,13 @@ async function make(args: string[]): Promise<boolean> {
 
 export async function soundCommand(args: string[]): Promise<boolean> {
   const [sub, ...rest] = args
-  if (sub === 'get' && rest.length === 1) return get(rest[0])
+  if (sub === 'get' && (rest.length === 1 || (rest.length === 2 && rest[1] === '--training'))) return get(rest[0], rest.length === 2)
+  if (sub === 'add') return add(rest[0], rest.slice(1))
+  if (sub === 'describe') return describe(rest)
+  if (sub === 'remove') return remove(rest)
+  if (sub === 'train') return train(rest)
   if (sub === 'folder' && rest.length === 1) return folder(rest[0])
   if (sub === 'make') return make(rest)
-  print('usage: sound get <small|medium> | sound folder <path> | sound make <set> "<prompt>" …')
+  print('usage: sound add <set> <file or folder> … | sound describe <set> <song> "<words>" | sound remove <set> <song> | sound train <set> … | sound get <small|medium> [--training] | sound folder <path> | sound make <set> "<prompt>" …')
   return false
 }
