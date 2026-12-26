@@ -2,6 +2,21 @@
 
 Every release of Variable Machine, newest first. Downloads are on the [releases page](https://github.com/studio0rpiment/variable-machine/releases).
 
+## v0.7.1: Sound Style as its own download (2026-12-26)
+
+**Sound Style on its own**
+- The sound style project now has its own download, like Latent Image, Dream Cards, Mawazo and the Transversal Research Engine: its own app, its own [page](https://variablemachine.orpiment.studio/sound-style/), and one line to install it: `curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s sound`.
+- It opens straight into the project at http://localhost:4825, so it can run beside Variable Machine.
+- In the variable-machine folder, **Sound Style.command** starts Variable Machine with just this project.
+
+**The map**
+- The Start map, at the top of Make Your Own and on the website, has a row for sound: recordings, clips with words, training an adapter, a new sound. Each box opens the sound style project.
+
+**What to know first**
+- Sound Style needs a set to make sounds: recordings, adapters and examples, in one zip. The set made for this project belongs to its musicians and is not part of this download.
+- It doesn't train on your own recordings yet: the adapters come with the set, already trained.
+- Stable Audio 3 comes under the Stability AI Community License, and its text encoder under Google's Gemma Terms of Use. By downloading it you accept both. Powered by Stability AI.
+
 ## v0.7.0: sound style, an adapter trained on your own music (2026-12-25)
 
 **Sound style, a new card on Projects**
