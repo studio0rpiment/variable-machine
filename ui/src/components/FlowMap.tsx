@@ -13,7 +13,7 @@ import type { ExplainId } from '../explain/text'
 
 export const W = 150 // node width
 /** Everything drawn, in the SVG's units: what "fit" shows. */
-const CONTENT = { x: 40, y: 20, w: 1156, h: 920 } // the bottom 70 are room for the echo
+const CONTENT = { x: 40, y: 20, w: 1156, h: 1022 } // the bottom 70 are room for the echo
 const MIN_W = 360 // closest zoom, in units across
 const MAX_W = 4000 // furthest
 export const H = 44 // node height
@@ -45,7 +45,8 @@ export interface Node {
  * learns, making it a model, using it. The language models fill the top band
  * (the change loop); each other kind is one row below, which skips the columns
  * it doesn't need: segmentation and speech are used as their makers trained
- * them, and a gesture model is trained from your own examples in seconds.
+ * them, a gesture model is trained from your own examples in seconds, and a
+ * sound adapter is trained from a song and its stems.
  * The last row is the projects: finished work made from the rows above.
  */
 const COLUMNS: [number, string][] = [[60, 'bring'], [300, 'prepare'], [590, 'how it learns'], [820, 'make it a model'], [1000, 'use it']]
@@ -76,12 +77,17 @@ export const NODES: Node[] = [
   { id: 'movements', name: 'movements', x: 60, y: 690, caption: 'points, never video', kind: 'input', to: 'gesture', flag: 'map.movements' },
   { id: 'gesture-train', name: 'train', x: 590, y: 690, caption: 'a gesture model, in seconds', to: 'gesture', flag: 'map.gestureTrain' },
   { id: 'gesture', x: 1000, y: 690, caption: 'gesture names, sent as OSC', kind: 'use' },
+  // sound: a song, an adapter trained on it, sounds from your prompt; it lives in the sound style project, not in a tab
+  { id: 'recordings', name: 'recordings', x: 60, y: 780, caption: 'a song and its stems', kind: 'input', to: 'sound', flag: 'map.recordings' },
+  { id: 'sound-clips', name: 'clips, words', x: 300, y: 780, caption: '30 seconds each, described', to: 'sound', flag: 'map.soundClips' },
+  { id: 'sound-train', name: 'train', x: 590, y: 780, caption: 'an adapter for Stable Audio 3', to: 'sound', flag: 'map.soundTrain' },
+  { id: 'sound', name: 'new sound', x: 1000, y: 780, caption: 'made from your prompt', kind: 'use', flag: 'map.sound' },
   // projects: the parts above, put together into finished work
-  { id: 'projects', x: 60, y: 790, caption: 'finished work: the tabs put together' },
+  { id: 'projects', x: 60, y: 892, caption: 'finished work: the tabs put together' },
 ]
 
 /** The projects, named in their row on the map, in two lines so the echo in the corner never covers them. */
-const PROJECTS = ['ask a table · gesture controller · cut-out tool', 'a character\'s voice · research bot']
+const PROJECTS = ['ask a table · gesture controller · cut-out tool · a character\'s voice', 'research engine · latent image · dream reading · Mawazo · sound style']
 
 export type P = [number, number]
 
@@ -148,6 +154,9 @@ export const WIRES: Wire[] = [
   { from: 'made-speech', to: 'speech', label: 'one model speaks, one listens', points: [[740, 622], [994, 622]], at: [746, 616], anchor: 'start' },
   { from: 'movements', to: 'gesture-train', label: 'the camera, as points', points: [[210, 712], [590, 712]], at: [216, 706], anchor: 'start' },
   { from: 'gesture-train', to: 'gesture', label: 'your gesture model', points: [[740, 712], [994, 712]], at: [746, 706], anchor: 'start' },
+  { from: 'recordings', to: 'sound-clips', label: 'cut up', points: [[210, 802], [300, 802]], at: [216, 796], anchor: 'start' },
+  { from: 'sound-clips', to: 'sound-train', label: 'clips to imitate', points: [[450, 802], [590, 802]], at: [456, 796], anchor: 'start' },
+  { from: 'sound-train', to: 'sound', label: 'an adapter: the song\'s sound', points: [[740, 802], [994, 802]], at: [746, 796], anchor: 'start' },
 ]
 
 /** A wire on the wider map: one drawn by route() is routed again, so its bend stays at 45°. */
@@ -187,6 +196,10 @@ const RUNS: Record<string, string[]> = {
   'made-images': ['model get cutout', 'model get depth', 'model get select'],
   'made-speech': ['speak …   Soprano-1.1-80M, Apache 2.0', 'listen …  Qwen3-ASR-0.6B, Apache 2.0'],
   'gesture-train': ['model get hands', 'gesture train studio-hands'],
+  recordings: ['unzip workspace/shared/sounds-aveu.zip   (the song, its adapters, the examples)'],
+  'sound-clips': ['(done for you: the sound style project shows the clips and their descriptions)'],
+  'sound-train': ['(done for you: the sound style project shows how each adapter was trained)'],
+  sound: ['sound get small', 'sound make aveu "french pop, slow intro then intense"'],
   projects: ['data questions raw/dc-crime-2025 dc-crime-2025-ask --rows 1000', 'train dc-crime-2025-ask-360m --data dc-crime-2025-ask', 'package dc-crime-2025-ask-360m'],
 }
 
@@ -376,10 +389,10 @@ export default function FlowMap({ lines = [], linkTo = (id) => `#${id}`, pageScr
         <line x1={40} y1={478} x2={sx(1172)} y2={478} className="flow__rule" />
 
         {/* the projects, below everything they are made from (not in Make Your Own, where Projects is in the top bar) */}
-        {!held && <line x1={40} y1={762} x2={sx(1172)} y2={762} className="flow__rule" />}
+        {!held && <line x1={40} y1={864} x2={sx(1172)} y2={864} className="flow__rule" />}
         {!held &&
           PROJECTS.map((l, i) => (
-            <text key={l} x={sx(240)} y={808 + i * 18} className="flow__caption">
+            <text key={l} x={sx(240)} y={910 + i * 18} className="flow__caption">
               {l}
             </text>
           ))}

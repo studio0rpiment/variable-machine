@@ -4,6 +4,7 @@ import { MAX_PX, mapWidth, stripZoom, within } from '../lib/mapWidth'
 import { useGlide } from './VoiceMode'
 import { useRoutePage } from '../lib/routePage'
 import { say } from '../text/say'
+import { guideHref, startGuide } from '../lib/guide'
 
 /**
  * Make Your Own: all of Variable Machine on one long page, in the Start map's
@@ -20,8 +21,8 @@ export const PARTS = ['models', 'modelfile', 'data', 'train', 'prefer', 'merge',
 export type Part = (typeof PARTS)[number]
 export const isPart = (id: string): id is Part => (PARTS as readonly string[]).includes(id)
 
-/** The whole map, in its own units: every row, down to the gesture row (the projects row isn't drawn here: Projects is in the top bar). */
-const DRAWN = { x: 30, y: 16, w: 1170, h: 750 }
+/** The whole map, in its own units: every row, down to the sound row (the projects row isn't drawn here: Projects is in the top bar). */
+const DRAWN = { x: 30, y: 16, w: 1170, h: 840 }
 /** The folded strip: how much of the map it shows, in the map's units. */
 const STRIP = 104
 /** The strip's window on a laptop, in the map's units, and how close in it goes on a narrow screen. */
@@ -75,6 +76,7 @@ export default function MakeYourOwn({ whole, onZoom, onFocus, children }: { whol
   const onPick = (to: string) => {
     // with the whole map open (FULL), a click on a box closes it back to the strip, zoomed in on that box
     if (whole) onZoom()
+    if (to === 'sound') return startGuide('sound', 1, 'share', true) // the sound row has no tab: it is the sound style project
     if (!isPart(to)) return void (location.hash = to) // the projects row: the Projects mode
     history.replaceState(null, '', `${location.pathname}${location.search}#${to}`)
     pick(to)
@@ -85,7 +87,7 @@ export default function MakeYourOwn({ whole, onZoom, onFocus, children }: { whol
       {/* a direct child of the scrolling page, so it stays at the top as the rest scrolls */}
       <div className="myo__line">
         <div ref={self} className={`myo__frame ${t > 0.98 ? 'is-folded' : ''} ${k > 0 ? 'is-whole' : ''}`.replace(/\s+/g, ' ').trim()} aria-label={say('shared.make.map')} role="navigation">
-          <FlowMap view={view} extra={extra} light={focus} onPick={onPick} />
+          <FlowMap view={view} extra={extra} light={focus} onPick={onPick} linkTo={(id) => (id === 'sound' ? guideHref('sound', 1, 'share', true) : `#${id}`)} />
           {/* under the strip, so it stays in sight: the guide bar, when a project's step is followed here */}
           {children}
         </div>

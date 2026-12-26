@@ -109,6 +109,26 @@ Your hand or your body in front of the camera. Only the points the tracker finds
 
 A model you use as it is: its makers trained it, on their own photos or recordings, and you download it from the Models tab. Its card there says who made it, what it was trained on and its license. You don't change it; you use it on your own material.
 
+### Recordings
+`map.recordings`
+
+A song and its stems (its parts, recorded one by one: drums, voice, bass). They are the training material of the sound style project. Only use recordings whose rights you hold.
+
+### Clips, words
+`map.soundClips`
+
+The recordings cut into 30-second clips, each with a description of what is heard in it (a caption). The model learns to connect the words to the sound. The sound style project shows them; the app doesn't cut your own recordings yet.
+
+### Train a sound adapter
+`map.soundTrain`
+
+Fine-tuning, not training from nothing: Stable Audio 3, a diffusion model Stability AI trained, stays as it is, and a small file is trained on the clips to change what it makes (a LoRA adapter). The sound style project comes with its adapters already trained, on the song, on its stems and on both, so you can hear the difference.
+
+### New sound
+`map.sound`
+
+You write a prompt; Stable Audio 3, with an adapter, makes a sound from noise in a few steps (sampling), on this Mac. A slider for every setting, and the same prompt without the adapter to compare. It opens the sound style project.
+
 ### Train a gesture model
 `map.gestureTrain`
 
