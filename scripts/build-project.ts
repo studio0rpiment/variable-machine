@@ -1,9 +1,9 @@
 /**
  * A project's own copy, to share: the Transversal Research Engine (the research bot), the latent
- * image, the dream cards or Mawazo's model, without the rest of Variable Machine.
+ * image, the dream cards, Mawazo's model or the sound style, without the rest of Variable Machine.
  *
  *   npm run build:project -- latent          one project
- *   npm run build:project -- all             all four
+ *   npm run build:project -- all             all five
  *
  * Each goes into dist/<folder>/ and dist/<folder>-<version>.zip:
  *
@@ -40,6 +40,8 @@ interface Project {
   /** the image tools' onnxruntime, for the image segmentation tab */
   imageTools: boolean
   about: string
+  /** a section of its own for the README, after how to start it */
+  note?: string
 }
 
 const PROJECTS: Record<string, Project> = {
@@ -80,6 +82,23 @@ const PROJECTS: Record<string, Project> = {
     python: [],
     imageTools: false,
     about: "makes the model behind Mawazo, a desktop widget and a website that help creative people find ideas when they are stuck: a small language model, running in Ollama on the person's own computer, steered and trained to ask one question back, offer three directions, and give the website image-search terms",
+  },
+  sound: {
+    name: 'Sound Style',
+    folder: 'sound-style',
+    walkthroughs: 'sound',
+    port: 4825,
+    // sound.py drives Stability AI's own code, which `sound get` downloads with the model
+    python: ['sound.py'],
+    imageTools: false,
+    about: 'makes new sounds from your words with Stable Audio 3, a diffusion model by Stability AI, and adapters trained on one song: you hear the recordings, see how each adapter was trained, compare the results clip by clip, then write your own prompt, with a slider for every setting',
+    note: `## What it needs
+
+- **A set:** the song, its adapters and the examples, in one zip (\`sounds-aveu.zip\`). It belongs to its musicians and isn't in this download. Put it in \`workspace/shared\`; the page's first step unzips it. Without it, the page can't make sounds.
+- **The model:** the page downloads Stable Audio 3 when you ask it to: 1.9 GB for the small model, 6.9 GB for the medium. By downloading it you accept the [Stability AI Community License](https://stability.ai/community-license), and the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) for its text encoder. Powered by Stability AI.
+
+It doesn't train on your own recordings yet: the adapters come with the set, already trained.
+`,
   },
 }
 
@@ -199,7 +218,7 @@ It is one project from [Variable Machine](https://variablemachine.orpiment.studi
 
 Leave the Terminal window open while you use it; close it to stop.
 
-## What it keeps
+${p.note ? `${p.note}\n` : ''}## What it keeps
 
 Everything you make stays in the \`workspace\` folder beside this file, on this computer. Models are downloaded into it too, unless you choose a models folder that every copy shares: type \`models folder <path>\` in the page's terminal.
 

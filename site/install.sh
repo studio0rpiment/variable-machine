@@ -8,9 +8,9 @@
 # Applications, and opens it. After that, start it from the app, like any other.
 #
 # For one project on its own, name it after bash -s. It downloads that project's
-# own copy (Latent Image, Transversal Research Engine, Dream Cards, Mawazo) into its own folder
+# own copy (Latent Image, Transversal Research Engine, Dream Cards, Mawazo, Sound Style) into its own folder
 # (~/latent-image, ~/transversal-research-engine,
-# ~/dream-cards, ~/mawazo) and makes its app. A release
+# ~/dream-cards, ~/mawazo, ~/sound-style) and makes its app. A release
 # without that copy gives Variable Machine instead, with an app that opens only
 # the project:
 #
@@ -18,6 +18,7 @@
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s research
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s dream
 #   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s mawazo
+#   curl -fsSL https://variablemachine.orpiment.studio/install.sh | bash -s sound
 #
 # To put it somewhere else, on a drive for example, add --into and the folder to
 # put it in. Quote a path with spaces. The next install or update goes to the same
@@ -66,7 +67,8 @@ main() {
     research) NAME="Transversal Research Engine"; FOLDER="transversal-research-engine" ;;
     dream) NAME="Dream Cards"; FOLDER="dream-cards" ;;
     mawazo) NAME="Mawazo"; FOLDER="mawazo" ;;
-    *) printf '\n\033[31m✗ There is no project called %s here.\033[0m\n  Try latent, research, dream or mawazo, or nothing for all of Variable Machine.\n' "$PROJECT"; exit 1 ;;
+    sound) NAME="Sound Style"; FOLDER="sound-style" ;;
+    *) printf '\n\033[31m✗ There is no project called %s here.\033[0m\n  Try latent, research, dream, mawazo or sound, or nothing for all of Variable Machine.\n' "$PROJECT"; exit 1 ;;
   esac
 
   bold() { printf '\033[1m%s\033[0m\n' "$1"; }
