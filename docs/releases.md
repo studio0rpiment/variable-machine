@@ -2,6 +2,23 @@
 
 Every release of Variable Machine, newest first. Downloads are on the [releases page](https://github.com/studio0rpiment/variable-machine/releases).
 
+## v0.7.3: Sound Style trains on your own songs (2026-12-26)
+
+**Train on your own recordings, one song or many**
+- Sound Style, on its own or as the card on Projects, now trains an adapter on your own recordings. An adapter is a small file added to Stable Audio 3 that leans it toward the recordings it learned from.
+- The page has four steps: bring in your recordings, say what each song is, train an adapter, then write a prompt of your own.
+- Bring in files or a whole folder. The app works on copies and only reads your originals.
+- Train one adapter on all the songs or on those you choose, with the small or the medium model. Every adapter you train is kept, so you can compare them. If you stop the training early, the adapter is kept as it was then.
+- A set with finished adapters, such as the example with one song, stays beside your own sets. Without one, the page starts on your own songs.
+- New commands: `sound add`, `sound describe`, `sound train` and `sound remove`.
+
+**What to know first**
+- Training needs one more download, the base model: `sound get small --training` (2.8 GB in all) or `sound get medium --training` (9.8 GB in all).
+- With the small model, 1,000 steps took 10 to 20 minutes on a Mac with 32 GB of memory. Other open apps make it slower.
+- Training with the medium model from the app hasn't been tried yet.
+- Train on recordings you own or have permission to use.
+- Stable Audio 3 comes under the Stability AI Community License, and its text encoder under Google's Gemma Terms of Use. By downloading it you accept both. Powered by Stability AI.
+
 ## v0.7.1: Sound Style as its own download (2026-12-26)
 
 **Sound Style on its own**
